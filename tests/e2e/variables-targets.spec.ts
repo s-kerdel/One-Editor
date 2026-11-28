@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type WsFixture } from './harness';
-import { content, openNote } from './editor-helpers';
+import { content, cursorTo, openNote } from './editor-helpers';
 
 const VARS = `# Engagement
 
@@ -196,6 +196,7 @@ test('Enter in "Make variable…", "Add as target…" and the scope dialog close
 
   // Status-bar pill → picker → the scope dialog, all by keyboard.
   await page.keyboard.press('Control+Shift+E');
+  await expect(page.getByTestId('picker')).toBeVisible();
   await page.keyboard.type('add targets');
   await page.keyboard.press('Enter');
   const area = page.getByTestId('vars-scope').locator('textarea');
@@ -210,6 +211,28 @@ test('Enter in "Make variable…", "Add as target…" and the scope dialog close
   await expect(page.locator('.se-toast', { hasText: 'Added 2 targets' })).toBeVisible();
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await content(page)).toBe('login {{user}} at {{web01.ip}}\n');
+});
+
+test('Ctrl+Shift+E and typing at once: the letters go into the picker filter, never into the note', async ({ page, ws }) => {
+  const NOTE = 'scan the host\n';
+  fs.writeFileSync(path.join(ws.root, 'variables.md'), '```yaml\ntargets:\n  web01:\n    ip: 10.0.0.8\n  dc01:\n    ip: 10.0.0.5\n```\n');
+  fs.writeFileSync(path.join(ws.root, 'n.md'), NOTE);
+  await boot(page, ws);
+  await openNote(page, 'n.md', 'scan');
+  await cursorTo(page, 'end');
+  await expect(page.locator('.cm-content')).toBeFocused();
+
+  // The first picker of the session mounts late (lazy host). No wait between the key and the typing:
+  // the typed keys are held and replayed into the filter.
+  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.type('dc0');
+  await expect(page.getByTestId('picker').locator('input')).toHaveValue('dc0');
+  expect(await content(page)).toBe(NOTE);
+  await expect(pickerItem(page, 'dc01')).toBeVisible();
+  await expect(pickerItem(page, 'web01')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('vars-target')).toHaveText(/dc01/);
+  expect(await content(page)).toBe(NOTE);
 });
 
 test('rename a variable from its chip: variables.md and every note follow, a clash is refused, Undo reverts; badges and the map', async ({ page, ws }) => {

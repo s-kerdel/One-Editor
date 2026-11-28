@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isMarkdown } from '@shared/paths';
 import { app } from '../app/app';
 import { runCommand } from '../app/commands';
+import { holdKeys } from '../app/lazy';
 import { openContextMenu } from '../app/ui';
 import { searchClient } from '../search/client';
 import { buildMap } from './map';
@@ -158,7 +159,7 @@ export function TargetsPanel() {
                   onContextMenu={(e) =>
                     openContextMenu(e, [
                       ...(search ? [{ label: 'Search in notes', icon: 'search' as const, run: search }] : []),
-                      { label: 'Rename variable…', icon: 'braces', run: () => void import('./retrofit-ui').then((m) => m.renameVariable(c.path, v)) },
+                      { label: 'Rename variable…', icon: 'braces', run: () => holdKeys(import('./retrofit-ui').then((m) => m.renameVariable(c.path, v))) },
                     ])
                   }
                 >

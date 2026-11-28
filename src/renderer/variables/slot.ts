@@ -6,7 +6,7 @@ import type { ComponentType } from 'preact';
 import { app } from '../app/app';
 import { registerCommand } from '../app/commands';
 import { addIcons } from '../app/icons';
-import { lazyComponent } from '../app/lazy';
+import { holdKeys, lazyComponent } from '../app/lazy';
 
 export const varsStatus = signal<ComponentType | null>(null);
 
@@ -16,6 +16,6 @@ export function installVariablesLazy(): void {
   // Also the target pill's glyph (./ui).
   addIcons({ crosshair: 'M12 4a8 8 0 1 0 .01 0|M12 2v5m0 10v5M2 12h5m10 0h5' });
   app.registerPanel({ id: 'targets', title: 'Targets', icon: 'crosshair', order: 22, component: lazyComponent(() => load().then((m) => m.TargetsPanel)) });
-  // Same id / title / key as ./index, which replaces it when the chunk loads.
-  registerCommand({ id: 'variables.switchTarget', title: 'Switch target…', category: 'Variables', keys: ['Mod-Shift-e'], run: () => load().then((m) => m.switchTarget()) });
+  // Same id / title / key as ./index, which replaces it when the chunk loads. Keys typed while it loads are held for the picker.
+  registerCommand({ id: 'variables.switchTarget', title: 'Switch target…', category: 'Variables', keys: ['Mod-Shift-e'], run: () => holdKeys(load().then((m) => m.switchTarget())) });
 }

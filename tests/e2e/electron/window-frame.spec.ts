@@ -103,10 +103,12 @@ test('integrated by default: frameless window, controls overlay, the tab strip i
   // Drag regions: the strip (and the band above the workspace switcher) drag; everything clickable is no-drag.
   expect(await region(page, '.se-topline')).toBe('drag');
   expect(await region(page, '.se-shelf-head')).toBe('drag');
-  for (const sel of ['.se-tabs', '.se-modes', '.se-mode', '.se-width-btn', '.se-ws', '.se-shelf-head .se-icon-btn', '.se-sash']) expect(await region(page, sel), sel).toBe('no-drag');
+  // (The content-width button by its test id: `.se-width-btn` is the shared look of the strip's icon buttons.)
+  for (const sel of ['.se-tabs', '.se-modes', '.se-mode', '[data-testid="content-width"]', '.se-ov-toggle', '.se-ws', '.se-shelf-head .se-icon-btn', '.se-sash']) expect(await region(page, sel), sel).toBe('no-drag');
   // The tab list's box is the strip's one no-drag region (tabs scroll; Chromium never clips their boxes),
-  // its empty end drags.
-  for (const sel of ['.se-tab', '.se-tab-close']) expect(await region(page, sel), sel).toBe('none');
+  // its empty end drags. The + (new scratch tab) lives inside the list, so it sends no region either: the
+  // list's box keeps it clickable.
+  for (const sel of ['.se-tab', '.se-tab-close', '.se-tab-new']) expect(await region(page, sel), sel).toBe('none');
   expect(await region(page, '.se-tabs-end')).toBe('drag');
   // Nothing of ours sits under the controls: the view modes end left of them.
   const ctl = w.rect!.x + w.rect!.width; // the controls start here
@@ -232,11 +234,20 @@ test('many tabs: hidden tabs cut no holes into the drag areas (emulated region +
           await x.click(p.x, p.y);
           expect.soft(await presses(), `${style}: press at ${p.x},${p.y}`).toEqual([]);
         }
-        const tab = page.locator('.se-tab').nth(-3);
+        // The second-to-last tab: fully visible at the scroll end. (The third-to-last is cut by the strip's
+        // left edge since the + button takes 32px there; in classic its centre then lies on the sidebar sash.)
+        const tab = page.locator('.se-tab').nth(-2);
         const b = (await tab.boundingBox())!;
+        const strip = await rect(page, '.se-tabs');
+        expect(b.x, `${style}: the pressed tab is fully inside the strip`).toBeGreaterThanOrEqual(strip.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(strip.right);
         await x.click(b.x + b.width / 2, b.y + b.height / 2);
         await expect.poll(() => page.evaluate(() => (window as any).__secEdit.activePath.value)).toBe(await tab.getAttribute('data-path'));
         expect((await presses()).join()).toContain('se-tab');
+        // The + button after the last tab takes a real press too (it sits inside the list's no-drag box).
+        const plus = (await page.locator('.se-tab-new').boundingBox())!;
+        await x.click(plus.x + plus.width / 2, plus.y + plus.height / 2);
+        await expect(page.locator('.se-tab')).toHaveCount(61);
       } finally {
         x.close();
       }

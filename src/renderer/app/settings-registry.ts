@@ -396,7 +396,7 @@ const defs: Draft[] = [
     key: 'editor.smartPaste',
     section: 'editor',
     label: 'Smart paste',
-    description: 'After a paste, offer “Paste as…”: JSON, curl, stack traces, tables, SQL, code, secrets, known values as {{variables}}.',
+    description: 'After a paste, offer “Paste as…”: JSON, curl, tables, SQL, secrets, known values as {{variables}}.',
     keywords: ['paste', 'json', 'curl', 'csv', 'sql', 'stack trace', 'format'],
     default: true,
     control: { type: 'toggle' },

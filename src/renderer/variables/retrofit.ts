@@ -191,3 +191,10 @@ export function planRows(values: readonly RetroValue[], known: (value: string) =
 export function placeholderEdits(text: string, to: ReadonlyMap<string, string>): Array<{ from: number; to: number; insert: string }> {
   return findValues(text).flatMap((h) => (to.has(h.value) ? [{ from: h.from, to: h.to, insert: to.get(h.value)! }] : []));
 }
+
+/** The placeholder name a planned new-target row was really added under (`added` = `addTargets(...).add`): a name
+ *  taken since the scan got a suffix there. Null when the row was not added (its value was there already). */
+export function addedTargetName(row: Pick<RetroRow, 'value' | 'target'>, added: ReadonlyArray<{ name: string; field: string; value: string }>): string | null {
+  const a = row.target && added.find((t) => t.field === row.target!.field && t.value === row.value);
+  return a ? `${a.name}.${a.field}` : null;
+}

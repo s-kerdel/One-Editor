@@ -253,7 +253,7 @@ html[data-theme='light'] {
 .se-editor.se-live .se-cb-fence img.cm-widgetBuffer { vertical-align: top; }
 .se-editor.se-live .se-cb .se-t-mono { font-family: inherit; }
 .se-editor .se-cb-header {
-  position: absolute; right: 8px; top: 5px; z-index: 2;
+  position: absolute; right: 8px; top: 5px; z-index: 2; max-width: calc(100% - 16px);
   display: inline-flex; align-items: center; gap: 4px;
   font: 11px/1 var(--font-ui); color: var(--text-faint); user-select: none;
 }

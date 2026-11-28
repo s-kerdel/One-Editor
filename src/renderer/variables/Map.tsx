@@ -110,7 +110,7 @@ function MapDialog({ close }: { close: () => void }) {
                     </text>
                     {k !== undefined && scan && (
                       <text class="se-vmap-n" x={W - 8} y={15} text-anchor="end">
-                        {n.kind === 'note' ? k : k || '–'}
+                        {n.kind === 'note' ? k : k || '·'}
                       </text>
                     )}
                   </g>

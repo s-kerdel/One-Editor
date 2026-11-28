@@ -7,6 +7,7 @@ import { setDiagnostics } from '@codemirror/lint';
 import type { EditorView } from '@codemirror/view';
 import { app } from '../app/app';
 import { registerCommands } from '../app/commands';
+import { holdKeys } from '../app/lazy';
 import { updateSettings } from '../app/settings';
 import { docPath } from '../editor/host';
 import type { CodeCtx, VariablesApi, VarsProvider } from './api';
@@ -390,6 +391,7 @@ export async function capture(view: EditorView, kind: 'var' | 'target' | 'use'):
     else if (kind === 'target') {
       const t = parseScope(text).targets[0];
       if (!t) return void app.toast('Not an IP address or host name', 'info');
+      holdKeys(Promise.resolve()); // a name typed before the prompt's input has focus goes into it
       const asked = (await promptDialog(`Add ${t.value} as target`, t.name, 'Target name', 'Add target'))?.replace(/\s+/g, '-');
       if (!asked) return;
       if (!/^[A-Za-z_][\w-]*$/.test(asked)) return void app.toast('Names start with a letter and use letters, digits, - and _', 'info');
@@ -402,7 +404,9 @@ export async function capture(view: EditorView, kind: 'var' | 'target' | 'use'):
       if (!cur) await api.addTargets(path, [{ name: n, field: t.field, value: t.value }]);
       name = `${n}.${t.field}`;
     } else {
-      const { secretKind, secretValue } = await import('./smartpaste');
+      const sp = import('./smartpaste');
+      holdKeys(sp); // a name typed while the chunk loads goes into the prompt, not the note
+      const { secretKind, secretValue } = await sp;
       const secret = secretKind(text);
       // `password=…`: only the value part becomes the placeholder.
       const value = secret ? secretValue(text) : text;
@@ -425,13 +429,23 @@ export async function capture(view: EditorView, kind: 'var' | 'target' | 'use'):
 
 /** "Rename variable…" (editor right-click, command). ./rename arrives with the retrofit chunk: a chunk of its
  *  own makes the bundler split ./store and ./ui out of this one, and each extra file name is startup bytes. */
-export const rename = (path: string | null, name?: string) => import('./retrofit-ui').then((m) => m.renameVariable(path, name));
+export const rename = (path: string | null, name?: string) => {
+  // renameVariable settles once its picker / prompt is up: keys typed while the chunk loads go there, not into the note.
+  const up = import('./retrofit-ui').then((m) => m.renameVariable(path, name));
+  holdKeys(up);
+  return up;
+};
 
 /** For ./slot (startup stubs): this module, installed. */
 export const ready = loadVariables;
 
 /** The target picker, on the status-bar pill (./slot binds Mod-Shift-e to this before the chunk is in). */
-export const switchTarget = () => openTargetPicker(document.querySelector('[data-testid="vars-target"]'));
+export const switchTarget = () => {
+  // The first picker of a session mounts a frame or more late (lazy PickerHost): keys typed until its input
+  // has focus go into the filter, not into the note.
+  holdKeys(Promise.resolve());
+  openTargetPicker(document.querySelector('[data-testid="vars-target"]'));
+};
 
 async function openVariablesFile() {
   const p = app.activePath.value;

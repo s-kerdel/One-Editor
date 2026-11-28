@@ -1,6 +1,6 @@
 // "Replace values with variables": fixed patterns → hits, distinct values with a suggested name, final names.
 import { describe, expect, it } from 'vitest';
-import { findValues, groupHits, placeholderEdits, planRows, secretPrefix } from '../../../src/renderer/variables/retrofit';
+import { addedTargetName, findValues, groupHits, placeholderEdits, planRows, secretPrefix } from '../../../src/renderer/variables/retrofit';
 
 const found = (text: string) => findValues(text).map((h) => `${h.kind}:${h.value}`);
 const GH = 'ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789';
@@ -127,5 +127,19 @@ describe('hostile input', () => {
     expect(secretPrefix('sk-abcdefghijklmnopqrstuvwx')).toBe('sk-');
     expect(secretPrefix('AKIAIOSFODNN7EXAMPLE')).toBe('AKIA');
     expect(secretPrefix('hunter2')).toBe('');
+  });
+});
+
+describe('addedTargetName (the placeholder uses the name addTargets really wrote)', () => {
+  const row = { value: '10.0.0.8', target: { name: 'web01', field: 'ip' } };
+  it('a name taken since the scan: the suffixed name, not the planned one', () => {
+    expect(addedTargetName(row, [{ name: 'web01-2', field: 'ip', value: '10.0.0.8' }])).toBe('web01-2.ip');
+    expect(addedTargetName(row, [{ name: 'web01', field: 'ip', value: '10.0.0.8' }])).toBe('web01.ip');
+  });
+  it('matched by field and value; not added (already there) or not a target row: null', () => {
+    const added = [{ name: 'web01', field: 'host', value: '10.0.0.8' }, { name: 'web01', field: 'ip', value: '10.0.0.9' }];
+    expect(addedTargetName(row, added)).toBeNull();
+    expect(addedTargetName(row, [])).toBeNull();
+    expect(addedTargetName({ value: '10.0.0.8' }, [{ name: 'web01', field: 'ip', value: '10.0.0.8' }])).toBeNull();
   });
 });

@@ -7,7 +7,7 @@ import { isMarkdown } from '@shared/paths';
 import { app } from '../app/app';
 import { editFiles, undoReplace } from '../search/replaceFiles';
 import { lookup, MASK, targetFields } from './resolve';
-import { findValues, groupHits, placeholderEdits, planRows, secretPrefix, type RetroHit, type RetroRow } from './retrofit';
+import { addedTargetName, findValues, groupHits, placeholderEdits, planRows, secretPrefix, type RetroHit, type RetroRow } from './retrofit';
 import { frontmatterText, inTemplates, isVarsFile, nearestFile, scopeFor, vault } from './store';
 import { openModal } from './ui';
 
@@ -75,8 +75,11 @@ async function apply(ctx: string, sc: Scan, picked: ReadonlySet<string>): Promis
   const vars = rows.filter((r) => r.isNew && !r.target).sort((a, b) => Number(b.secret) - Number(a.secret));
   const renames = vars.length ? await app.variables!.saveValues(ctx, vars.map((r) => ({ name: r.name, value: r.value, secret: r.secret }))) : new Map<string, string>();
   const targets = rows.filter((r) => r.isNew && r.target);
-  if (targets.length) await app.variables!.addTargets(ctx, targets.map((r) => ({ ...r.target!, value: r.value })));
-  const ph = (r: RetroRow) => `{{${(r.isNew && !r.target ? renames.get(r.name) : null) ?? r.name}}}`;
+  const added = targets.length ? (await app.variables!.addTargets(ctx, targets.map((r) => ({ ...r.target!, value: r.value })))).add : [];
+  // The names really written, not the ones planned at scan time (variables.md can change while the dialog is open):
+  // a target added under a suffixed name, or left out because its value was already there under some name.
+  const final = (r: RetroRow) => (!r.isNew ? null : r.target ? (addedTargetName(r, added) ?? app.variables!.nameForValue(ctx, r.value)) : renames.get(r.name));
+  const ph = (r: RetroRow) => `{{${final(r) ?? r.name}}}`;
 
   if (sc.note) {
     const { path, text, hits } = sc.note;

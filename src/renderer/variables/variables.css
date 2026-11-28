@@ -34,7 +34,6 @@
 }
 .se-cb-os .se-icon { width: 11px; height: 11px; }
 /* Resolved preview line: one muted line, cut with … before it reaches the code. */
-.se-editor .se-cb-header { max-width: calc(100% - 16px); }
 .se-cb-preview { flex: 0 1 auto; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); color: var(--text-faint); }
 .se-cb-os, .se-cb-lang, .se-cb-header button { flex: none; }
 

@@ -65,12 +65,40 @@ function plan(file: VarsFile, old: string, typed: string): Rename | string {
   return r;
 }
 
-async function moveSecrets(pairs: Array<[string, string]>): Promise<void> {
-  for (const [from, to] of pairs) {
-    const v = await S.vault.get(from).catch(() => undefined);
-    if (v === undefined) continue;
-    await S.vault.set(to, v);
-    await S.vault.remove(from);
+type SecretStore = Pick<typeof S.vault, 'get' | 'set' | 'remove'>;
+
+/** Moves each secret from its old key to its new one and returns the pairs it moved. All or nothing: a vault
+ *  error (a failed read too: skipping it would leave that secret behind under the old name) puts the ones moved
+ *  so far back and is thrown. */
+export async function moveSecrets(pairs: ReadonlyArray<readonly [string, string]>, vault: SecretStore = S.vault): Promise<Array<[string, string]>> {
+  const moved: Array<[string, string]> = [];
+  try {
+    for (const [from, to] of pairs) {
+      const v = await vault.get(from);
+      if (v === undefined) continue;
+      await vault.set(to, v);
+      moved.push([from, to]); // from here on the new key is ours to take back
+      await vault.remove(from);
+    }
+  } catch (err) {
+    await restoreSecrets(moved, vault);
+    throw err;
+  }
+  return moved;
+}
+
+/** Puts moved secrets back under their old keys (best effort, pair by pair). Only pairs that WERE moved: what
+ *  sits under any other new key is not this rename's and must never be copied over an old key. */
+export async function restoreSecrets(moved: ReadonlyArray<readonly [string, string]>, vault: SecretStore = S.vault): Promise<void> {
+  for (const [from, to] of moved) {
+    try {
+      const v = await vault.get(to);
+      if (v === undefined) continue;
+      await vault.set(from, v);
+      await vault.remove(to);
+    } catch {
+      // the next pair still gets its chance
+    }
   }
 }
 
@@ -104,10 +132,10 @@ async function apply(varsPath: string, file: VarsFile, r: Rename): Promise<void>
     .filter((d) => d.secret && !d.vaultKey)
     .map((d): [string, string] => [vaultKeyFor(d, vs), vaultKeyFor({ ...d, name: r.name && d.name === r.name[0] ? r.name[1] : d.name, target: d.target && r.target && same(d.target, r.target[0]) ? r.target[1] : d.target }, vs)])
     .filter(([a, b]) => a !== b);
-  const back = moves.map(([a, b]): [string, string] => [b, a]);
+  let moved: Array<[string, string]> = [];
   const vars: UndoEntry = { path: varsPath, before: '', after: '', open: !!app.docs.get(varsPath) };
   try {
-    await moveSecrets(moves); // inside the try: a vault failure half-way moves the first ones back
+    moved = await moveSecrets(moves); // a vault failure half-way has moved the first ones back before it throws
     await S.writeChange(varsPath, (text) => {
       const edits: TextChange[] = renameKeys(text, r);
       for (const m of text.matchAll(PLACEHOLDER_RE)) {
@@ -120,7 +148,7 @@ async function apply(varsPath: string, file: VarsFile, r: Rename): Promise<void>
       return c;
     });
   } catch (err) {
-    await moveSecrets(back).catch(() => {});
+    await restoreSecrets(moved); // variables.md was not written: the secrets go back to their old keys
     throw err;
   }
   const wasActive = r.target && S.activeTarget() && same(S.activeTarget()!, r.target[0]) ? S.activeTarget() : null;
@@ -140,7 +168,7 @@ async function apply(varsPath: string, file: VarsFile, r: Rename): Promise<void>
     const res = await undoReplace(entries);
     if (vars.before !== vars.after && !res.skipped.includes(varsPath)) {
       S.ingest(varsPath, vars.before);
-      await moveSecrets(back);
+      await moveSecrets(moved.map(([a, b]): [string, string] => [b, a]));
       if (wasActive) S.setWsState({ target: wasActive });
     }
     app.toast(res.skipped.length ? `Undid ${res.reverted} file(s); ${res.skipped.length} changed since and were skipped` : `Undid the rename in ${res.reverted} file(s)`, res.skipped.length ? 'info' : 'success');
@@ -151,7 +179,8 @@ async function apply(varsPath: string, file: VarsFile, r: Rename): Promise<void>
   app.toast(`Renamed ${what} in ${n} note${n === 1 ? '' : 's'}${more}`, more ? 'info' : 'success', 15000, [{ label: 'Undo', run: () => void revert().catch(fail) }]);
 }
 
-/** Editor / panel right-click and the command `variables.rename`. Without a name: pick one first. */
+/** Editor / panel right-click and the command `variables.rename`. Without a name: pick one first.
+ *  Settles once the picker / prompt is up (callers hold typed keys until then), not when the rename is done. */
 export async function renameVariable(ctx: string | null, name?: string): Promise<void> {
   const path = ctx ?? '_.md';
   await S.prepare(path);
@@ -164,10 +193,11 @@ export async function renameVariable(ctx: string | null, name?: string): Promise
     ui.picker.value = { title: 'Rename variable', items: names.map((n) => ({ label: n, run: () => void renameVariable(ctx, n) })) };
     return;
   }
-  const typed = await ui.promptDialog(`Rename {{${name}}}`, name, 'New name', 'Rename');
-  if (!typed || typed === name) return;
-  const r = plan(file, name, typed);
-  if (typeof r === 'string') return void app.toast(r, 'info', 5000);
-  if (!r.name && !r.target) return;
-  await apply(varsPath, file, r).catch(fail);
+  void ui.promptDialog(`Rename {{${name}}}`, name, 'New name', 'Rename').then((typed) => {
+    if (!typed || typed === name) return;
+    const r = plan(file, name, typed);
+    if (typeof r === 'string') return void app.toast(r, 'info', 5000);
+    if (!r.name && !r.target) return;
+    return apply(varsPath, file, r).catch(fail);
+  });
 }
