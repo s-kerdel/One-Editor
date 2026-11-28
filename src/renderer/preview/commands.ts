@@ -3,6 +3,7 @@
 // DOMPurify, …) is loaded on demand by the shell.
 import { app } from '../app/app';
 import { registerCommands } from '../app/commands';
+import { ensurePreview } from '../app/EditorArea'; // static: an import() of this startup module pulled the bundler's runtime helper chunk into startup
 import { isMarkdown } from '@shared/paths';
 import { isScratchPath } from '@shared/external';
 import type { PreviewHandle } from './index';
@@ -61,7 +62,7 @@ export function registerPreviewCommands(): void {
       when: md,
       run: guard('Print', async () => {
         // In live/source mode the preview may not exist yet; the shell creates it on demand.
-        if (!app.preview) await (await import('../app/EditorArea')).ensurePreview?.();
+        if (!app.preview) await ensurePreview();
         const pv = app.preview as PreviewHandle | null;
         if (!pv?.settle) return void app.toast('Switch to split or reading view to print', 'info');
         await pv.settle(); // everything rendered + highlighted; the print stylesheet does the rest

@@ -110,64 +110,17 @@ const C = {
   gray: 'var(--ft-gray)',
 };
 
-const BY_EXT: Record<string, FileKind> = {
-  '.md': { icon: 'fileText', color: C.blue },
-  '.markdown': { icon: 'fileText', color: C.blue },
-  '.mdx': { icon: 'fileText', color: C.blue },
-  '.txt': { icon: 'fileText', color: C.gray },
-  '.ts': { icon: 'file', color: C.blue, badge: 'TS' },
-  '.tsx': { icon: 'file', color: C.blue, badge: 'TS' },
-  '.mts': { icon: 'file', color: C.blue, badge: 'TS' },
-  '.js': { icon: 'file', color: C.yellow, badge: 'JS' },
-  '.mjs': { icon: 'file', color: C.yellow, badge: 'JS' },
-  '.cjs': { icon: 'file', color: C.yellow, badge: 'JS' },
-  '.jsx': { icon: 'file', color: C.yellow, badge: 'JS' },
-  '.php': { icon: 'file', color: C.purple, badge: 'PHP' },
-  '.py': { icon: 'file', color: C.blue, badge: 'PY' },
-  '.go': { icon: 'file', color: C.teal, badge: 'GO' },
-  '.rs': { icon: 'file', color: C.orange, badge: 'RS' },
-  '.java': { icon: 'file', color: C.red, badge: 'J' },
-  '.cs': { icon: 'file', color: C.purple, badge: 'C#' },
-  '.c': { icon: 'file', color: C.blue, badge: 'C' },
-  '.h': { icon: 'file', color: C.purple, badge: 'H' },
-  '.cpp': { icon: 'file', color: C.blue, badge: 'C+' },
-  '.rb': { icon: 'file', color: C.red, badge: 'RB' },
-  '.json': { icon: 'braces', color: C.yellow },
-  '.jsonc': { icon: 'braces', color: C.yellow },
-  '.yaml': { icon: 'file', color: C.red, badge: 'YML' },
-  '.yml': { icon: 'file', color: C.red, badge: 'YML' },
-  '.toml': { icon: 'file', color: C.gray, badge: 'TOML' },
-  '.ini': { icon: 'file', color: C.gray, badge: 'INI' },
-  '.env': { icon: 'lock', color: C.yellow },
-  '.css': { icon: 'hash', color: C.blue },
-  '.scss': { icon: 'hash', color: C.purple },
-  '.less': { icon: 'hash', color: C.blue },
-  '.html': { icon: 'code', color: C.orange },
-  '.htm': { icon: 'code', color: C.orange },
-  '.xml': { icon: 'code', color: C.orange },
-  '.vue': { icon: 'code', color: C.green },
-  '.svelte': { icon: 'code', color: C.orange },
-  '.sql': { icon: 'database', color: C.teal },
-  '.sh': { icon: 'terminal', color: C.green },
-  '.bash': { icon: 'terminal', color: C.green },
-  '.zsh': { icon: 'terminal', color: C.green },
-  '.ps1': { icon: 'terminal', color: C.blue },
-  '.bat': { icon: 'terminal', color: C.gray },
-  '.cmd': { icon: 'terminal', color: C.gray },
-  '.png': { icon: 'image', color: C.green },
-  '.jpg': { icon: 'image', color: C.green },
-  '.jpeg': { icon: 'image', color: C.green },
-  '.gif': { icon: 'image', color: C.green },
-  '.svg': { icon: 'image', color: C.orange },
-  '.webp': { icon: 'image', color: C.green },
-  '.avif': { icon: 'image', color: C.green },
-  '.ico': { icon: 'image', color: C.green },
-  '.bmp': { icon: 'image', color: C.green },
-  '.pdf': { icon: 'fileText', color: C.red },
-  '.log': { icon: 'fileText', color: C.gray },
-  '.csv': { icon: 'database', color: C.green },
-  '.lock': { icon: 'lock', color: C.gray },
-};
+// One string instead of 56 object literals (startup bytes): "exts|icon|color|badge" rows, `;` between rows.
+// tests/unit/app/file-kinds.test.ts pins every lookup against the table this replaced.
+const BY_EXT: Record<string, FileKind> = {};
+for (const row of 'md markdown mdx|fileText|blue;txt log|fileText|gray;ts tsx mts|file|blue|TS;js mjs cjs jsx|file|yellow|JS;php|file|purple|PHP;py|file|blue|PY;go|file|teal|GO;rs|file|orange|RS;java|file|red|J;cs|file|purple|C#;c|file|blue|C;h|file|purple|H;cpp|file|blue|C+;rb|file|red|RB;json jsonc|braces|yellow;yaml yml|file|red|YML;toml|file|gray|TOML;ini|file|gray|INI;env|lock|yellow;css less|hash|blue;scss|hash|purple;html htm xml svelte|code|orange;vue|code|green;sql|database|teal;sh bash zsh|terminal|green;ps1|terminal|blue;bat cmd|terminal|gray;png jpg jpeg gif webp avif ico bmp|image|green;svg|image|orange;pdf|fileText|red;csv|database|green;lock|lock|gray'.split(
+  ';',
+)) {
+  const [exts, icon, color, badge] = row.split('|');
+  const kind: FileKind = { icon, color: C[color as keyof typeof C] };
+  if (badge) kind.badge = badge;
+  for (const e of exts.split(' ')) BY_EXT['.' + e] = kind;
+}
 
 const BY_NAME: Record<string, FileKind> = {
   dockerfile: { icon: 'file', color: C.blue, badge: 'DK' },
