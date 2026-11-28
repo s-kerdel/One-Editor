@@ -1,6 +1,6 @@
 // File operations driven by the UI (tree, commands, drag & drop). Each op updates the tree signal
 // optimistically-but-after-success, then emits the matching app events (our own ops don't echo).
-import { extDisplay, isExtPath } from '@shared/external';
+import { extDisplay, isExtPath, notInFolder } from '@shared/external';
 import { basename, dirname, join } from '@shared/paths';
 import { app } from './app';
 import { RpcError } from '../platform';
@@ -40,7 +40,7 @@ export function currentFolder(): string {
     const n = findNode(app.tree.value, sel);
     if (n) return n.kind === 'dir' ? n.path : dirname(n.path);
   }
-  if (app.activePath.value) return dirname(app.activePath.value);
+  if (app.activePath.value && !notInFolder(app.activePath.value)) return dirname(app.activePath.value);
   return '';
 }
 
@@ -96,6 +96,8 @@ export const duplicate = (path: string): Promise<void> => popups().then((m) => m
 export const commitCreate = (parent: string, kind: 'file' | 'dir', rawName: string): Promise<string | null> => popups().then((m) => m.commitCreateNow(parent, kind, rawName));
 /** Renames `from` to a new name in the same folder. Returns an error message for the inline editor. */
 export const renameTo = (from: string, rawName: string): Promise<string | null> => popups().then((m) => m.renameToNow(from, rawName));
+/** Save As for a scratch tab: asks a name inside the open folder. false = cancelled or failed (the tab stays). */
+export const saveScratchAs = (id: string): Promise<boolean> => popups().then((m) => m.saveScratchAsNow(id));
 export const moveInto = (paths: string[], targetDir: string): Promise<void> => popups().then((m) => m.moveIntoNow(paths, targetDir));
 
 export function revealLabel() {

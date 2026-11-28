@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { basename, dirname } from '@shared/paths';
-import { extDisplay, isExtPath } from '@shared/external';
+import { extDisplay, isExtPath, isScratchPath } from '@shared/external';
 import { app } from './app';
 import * as ui from './ui';
 import { FileIcon, Icon } from './icons';
@@ -16,7 +16,7 @@ const TAB_MIME = 'application/x-sec-edit-tab';
 const TREE_MIME = 'application/x-sec-edit-paths';
 
 /** Tooltip text: an outside file shows its full folder path (the id itself is only a name). */
-const shownPath = (p: string) => (isExtPath(p) ? extDisplay(p) : p);
+const shownPath = (p: string) => (isExtPath(p) ? extDisplay(p) : isScratchPath(p) ? `${basename(p)} (scratch: in memory only until you save it)` : p);
 
 export function closeAll() {
   return closeTabs(app.tabs.value.map((t) => t.path));
@@ -29,7 +29,7 @@ function labels(paths: string[]): Map<string, string | null> {
   const byName = new Map<string, number>();
   for (const p of paths) byName.set(basename(p), (byName.get(basename(p)) ?? 0) + 1);
   const out = new Map<string, string | null>();
-  for (const p of paths) out.set(p, (byName.get(basename(p)) ?? 0) > 1 ? dirname(p) || '/' : null);
+  for (const p of paths) out.set(p, (byName.get(basename(p)) ?? 0) > 1 ? (isScratchPath(p) ? 'scratch' : dirname(p) || '/') : null);
   return out;
 }
 
@@ -185,6 +185,12 @@ export function TabBar({ end }: { end?: ComponentChildren }) {
             </div>
           );
         })}
+        {/* New scratch tab (memory only; needs a folder to save into later). */}
+        {app.workspace.value && (
+          <button class="se-width-btn se-tab-new" aria-label="New scratch tab" title={`New scratch tab (${prettyKey('Mod-Alt-n')})`} onClick={() => void runCommand('file.newScratch')}>
+            <Icon name="plus" size={15} />
+          </button>
+        )}
         {/* Empty end of the strip: drags the window with the integrated frame (styles/app.css). */}
         <div class="se-tabs-end" aria-hidden="true" />
       </div>

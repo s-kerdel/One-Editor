@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { Settings } from '@shared/api';
 import { basename, extname, isMarkdown } from '@shared/paths';
-import { extDisplay, isExtPath } from '@shared/external';
+import { extDisplay, isExtPath, notInFolder } from '@shared/external';
 import { app } from './app';
 import * as ui from './ui';
 import { Icon } from './icons';
@@ -36,12 +36,12 @@ const cycleContentWidth = () => updateSettings({ contentWidth: WIDTHS[(WIDTHS.in
 
 /** Path of the open file as clickable crumbs: folder → reveal + expand it in the tree; file → reveal it. */
 function Breadcrumb({ path }: { path: string }) {
-  if (isExtPath(path)) {
-    // Outside the open folder: no tree to reveal it in; the folder is the tooltip.
+  if (notInFolder(path)) {
+    // Outside the open folder, or a scratch tab: no tree to reveal it in; the folder is the tooltip.
     return (
       <span class="se-status-crumbs" aria-label="File path">
         <span class="se-crumb-sep">›</span>
-        <span class="se-crumb file" title={extDisplay(path)}>{basename(path)}</span>
+        <span class="se-crumb file" title={isExtPath(path) ? extDisplay(path) : 'Scratch tab: in memory only until you save it'}>{basename(path)}</span>
       </span>
     );
   }

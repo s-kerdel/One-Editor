@@ -4,6 +4,7 @@
 //   openSearch('tag:foo')            — open the panel with a query (also app.openSearch?.(q))
 //   runCommand('search.query')       — hidden command; uses the editor selection
 import { app } from '../app/app';
+import { isScratchPath } from '@shared/external';
 import { registerCommands } from '../app/commands';
 import { afterBootIdle, lazy, lazyComponent, withModule } from '../app/lazy';
 import { renameRecentFile, touchRecentFile } from './recent';
@@ -38,7 +39,7 @@ export function installSearch() {
   app.openSearch = (q, opts) => void openSearch(q, opts);
 
   // MRU for quick open (tracked from the first tab on, long before the palette chunk exists).
-  app.events.on('active:changed', (p) => p && touchRecentFile(p));
+  app.events.on('active:changed', (p) => p && !isScratchPath(p) && touchRecentFile(p)); // a scratch tab is not a file to reopen
   app.events.on('file:renamed', (from, to) => renameRecentFile(from, to));
 
   // Never on the launch path: fetch the chunk and build the index (in a worker) once idle after boot.

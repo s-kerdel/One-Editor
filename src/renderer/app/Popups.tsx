@@ -11,7 +11,8 @@ import './icon-pack'; // menu / toast icons the first screen doesn't draw (copy,
 import './overlays.css'; // dialogs, picker
 import './popups.css'; // tab switcher, drop overlay, toasts: not needed before this chunk
 import { prettyKey } from './commands';
-import { closeTabs, openWorkspace, persistSession, refreshTree } from './documents';
+import { closeTabs, openWorkspace, persistSession, refreshTree, save } from './documents';
+import { SCRATCH_PREFIX, isScratchPath } from '@shared/external';
 import { runCommand } from './commands';
 import { updateSettings, currentWidth, WIDTHS } from './settings';
 import { LANGUAGES, associatedLanguage, cleanAssociations, languageById, languageForPath } from '@shared/languages';
@@ -19,7 +20,7 @@ import { describePattern, patternForName } from '@shared/associations';
 
 // Icons only this lazily loaded chunk draws (see addIcons).
 addIcons({ history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8|M3 3v5h5|M12 7v5l4 2', trash: 'M3 6h18|M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6|M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2|M10 11v6|M14 11v6', rename: 'M12 20h9|M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z', reveal: 'M15 3h6v6|M10 14 21 3|M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', exportPdf: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z|M14 3v5h5|M12 11v6|m9 14 3 3 3-3', arrowUp: 'M12 19V5|m5 12 7-7 7 7' });
-import { absolutePath, copyText, deletePaths, duplicate, errText, exists, expandTo, newFile, newNote, revealInOs, revealInTree, revealLabel, setTree, startCreate } from './fileops';
+import { absolutePath, copyText, currentFolder, deletePaths, duplicate, errText, exists, expandTo, newFile, uniqueName, newNote, revealInOs, revealInTree, revealLabel, setTree, startCreate } from './fileops';
 import { moveNode, topExtensions, trashName, validateName } from './file-rules';
 import { RpcError } from '../platform';
 import { extname, join, stem } from '@shared/paths';
@@ -167,6 +168,56 @@ export async function commitCreateNow(parent: string, kind: 'file' | 'dir', rawN
     app.editor?.focus();
   } else expandTo(path, true);
   return null;
+}
+
+/** Writes scratch tab `id` to the new file `raw` (a path inside the open folder) and turns the tab into that file.
+ *  Returns an error message, or null. Never overwrites: createFile refuses an existing name. */
+export async function writeScratch(id: string, raw: string): Promise<string | null> {
+  const doc = app.docs.get(id);
+  if (!doc || !isScratchPath(id) || !app.workspace.value) return 'Nothing to save';
+  const segs = raw.trim().split('/');
+  // Every segment is a plain name: no "..", no drive, no absolute path, so the file stays inside the folder.
+  for (const s of segs) {
+    const invalid = validateName(s);
+    if (invalid) return segs.length > 1 ? `${invalid} (use a path inside the folder, like notes/name.md)` : invalid;
+  }
+  if (!extname(segs[segs.length - 1])) segs[segs.length - 1] += extname(id) || '.md';
+  const path = segs.join('/');
+  const dir = dirname(path);
+  if (dir && findNode(app.tree.value, dir)?.kind !== 'dir') return `Folder “${dir}” does not exist`;
+  if (exists(path) || app.docs.has(path)) return 'A file or folder with that name already exists';
+  const twin = caseTwin(path);
+  if (twin) return caseTwinText(twin);
+  try {
+    doc.mtime = (await app.backend.createFile(path, '')).mtime;
+  } catch (err) {
+    return errText(err);
+  }
+  batch(() => {
+    setTree((t) => insertNode(t, { name: basename(path), path, kind: 'file', mtime: Date.now() }));
+    renameDocs(id, path, []); // no file:renamed: there was no file, so no links to rewrite
+  });
+  expandTo(path);
+  // The normal save writes the text (line endings, format on save) and tells search / links / git.
+  if (!(await save(path, { force: true }))) return `Created ${path}, but its text is not saved yet`;
+  return null;
+}
+
+/** Save As for a scratch tab: a name inside the open folder (no system dialog). false = cancelled (the tab stays). */
+export async function saveScratchAsNow(id: string): Promise<boolean> {
+  if (!app.docs.has(id) || !isScratchPath(id)) return false;
+  if (!app.workspace.value) return (app.toast('Open a folder first', 'info'), false);
+  const lang = languageById(ui.languageOverrides.value[id] ?? '');
+  let value = uniqueName(currentFolder(), 'untitled', lang?.extensions[0] ?? '.md');
+  for (;;) {
+    const typed = await ui.promptDialog(`Save ${basename(id)} as (path in this folder)`, value, 'notes/name.md', 'Save');
+    if (!typed) return false;
+    const err = await writeScratch(id, typed);
+    if (!err) return true;
+    app.toast(err, 'error', 5000);
+    if (!app.docs.has(id)) return false; // the file exists now (its text failed to save): the tab is that file, dirty
+    value = typed;
+  }
 }
 
 /** Renames `from` to a new name in the same folder. Returns an error message for the inline editor. */
@@ -435,12 +486,17 @@ function closeRight(path: string) {
   return closeTabs(app.tabs.value.slice(i + 1).map((t) => t.path));
 }
 export function tabMenu(path: string): ui.MenuItem[] {
-  return [
+  const close: ui.MenuItem[] = [
     { label: 'Close', keys: prettyKey('Mod-w'), run: () => app.closeTab(path) },
     { label: 'Close others', run: () => closeOthers(path) },
     { label: 'Close to the right', run: () => closeRight(path) },
     { label: 'Close all', run: closeAll },
     { separator: true },
+  ];
+  // A scratch tab has no file yet: nothing to bookmark, copy, reveal, export or diff.
+  if (isScratchPath(path)) return [...close, { label: 'Save as…', keys: prettyKey('Mod-s'), run: () => saveScratchAsNow(path) }];
+  return [
+    ...close,
     bookmarkItem([path]),
     { separator: true },
     { label: 'Copy path', icon: 'copy', run: () => copyText(absolutePath(path)) },
@@ -660,6 +716,17 @@ export function DropOverlay() {
 
 /** Sets (or with null clears) the language override of a file; remembered in the session. */
 export function setLanguage(path: string, id: string | null) {
+  // A scratch tab's name follows its language (untitled-1.md -> untitled-1.json): the extension is what the tab,
+  // the icon and the later Save As suggestion show. Auto-detect goes back to the Markdown default.
+  if (isScratchPath(path)) {
+    const stem = /untitled-\d+/.exec(path)?.[0];
+    const ext = id ? languageById(id)?.extensions[0] : '.md';
+    const renamed = stem && ext ? `${SCRATCH_PREFIX}${stem}${ext}` : path;
+    if (renamed !== path && !app.docs.has(renamed)) {
+      renameDocs(path, renamed, []); // no file:renamed: there was no file
+      path = renamed;
+    }
+  }
   const next = { ...ui.languageOverrides.value };
   if (id) next[path] = id;
   else delete next[path];
@@ -691,7 +758,7 @@ export function openLanguagePicker(anchor?: Element | null) {
   const currentId = current ? (current.auto ? null : current.id) : override;
   const pick = (id: string | null) => () => setLanguage(path, id);
   // Every file of this kind, not just this one: a file type association (Settings → Files). Not for notes / viewer files.
-  const pattern = patternForName(basename(path));
+  const pattern = isScratchPath(path) ? null : patternForName(basename(path)); // a scratch tab is not "a file of this kind"
   ui.picker.value = {
     title: 'Select language mode',
     anchor,

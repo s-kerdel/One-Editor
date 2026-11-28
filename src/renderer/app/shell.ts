@@ -4,6 +4,7 @@ import * as ui from './ui';
 import { brandTitle } from '@shared/brand';
 import { addCommandSource, isMac, loadCommandSources, registerCommands } from './commands';
 import { newNote, openAbsolutePaths } from './fileops';
+import { newScratch } from './documents';
 import { toggleEditPreview, toggleSplit, zoom, activeIsMarkdown } from './settings';
 import { afterBootIdle, holdKeys, lazyComponent } from './lazy';
 import { installZen, toggleZen } from './zen';
@@ -109,6 +110,7 @@ export function installShell() {
     { id: 'tabs.next', title: 'Tabs: Next (recently used)', keys: ['Ctrl-Tab', 'Mod-Tab'], run: () => cycleTabs(1) },
     { id: 'tabs.prev', title: 'Tabs: Previous (recently used)', keys: ['Ctrl-Shift-Tab', 'Mod-Shift-Tab'], run: () => cycleTabs(-1) },
     { id: 'file.newNote', title: 'File: New note', keys: ['Mod-n'], keywords: ['create', 'untitled'], when: () => !!app.workspace.value, run: () => void newNote() },
+    { id: 'file.newScratch', title: 'File: New scratch tab', keys: ['Mod-Alt-n'], keywords: ['temporary', 'untitled', 'draft', 'unsaved', 'memory'], when: () => !!app.workspace.value, run: () => void newScratch() },
     // Desktop with several windows only: browser mode keeps Ctrl+Shift+N for the browser itself.
     ...(app.backend.newWindow
       ? [{ id: 'window.new', title: 'Window: New window', keys: ['Mod-Shift-n'], keywords: ['open', 'another'], run: () => void app.backend.newWindow?.().catch((err) => app.toast(String(err?.message || err), 'error')) }]

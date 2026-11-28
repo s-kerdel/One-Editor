@@ -1,18 +1,22 @@
 // Saving and closing (unsaved-changes prompt, conflicts on save): not needed to paint the window.
 // Loaded once the app is idle after boot, or by the first save / close (documents.ts keeps the
 // same-named entry points as thin wrappers). Moved verbatim from documents.ts.
-import { batch } from '@preact/signals';
+import { batch, signal } from '@preact/signals';
 import { app } from './app';
 import { RpcError } from '../platform';
 import * as ui from './ui';
 import { brandTitle } from '@shared/brand';
 import type { WorkspaceInfo } from '@shared/api';
+import { SCRATCH_PREFIX, isScratchPath } from '@shared/external';
+import { saveScratchAs } from './fileops';
 import { autosaveTimers, clearConflict, discardDoc, getBeforeSave, openFile, persistSession, setConflict, suspendSession } from './documents';
 
 // ---- save -----------------------------------------------------------------------------------
 export async function save(path: string, opts: { force?: boolean; auto?: boolean; retry?: number } = {}): Promise<boolean> {
   const doc = app.docs.get(path);
   if (!doc || doc.binary) return false;
+  // A scratch tab is never written by itself (autosave, format on save …): only the user's Save, which asks for a name.
+  if (isScratchPath(path)) return opts.auto ? false : saveScratchAs(path);
   clearTimeout(autosaveTimers.get(path));
   if (opts.auto && (ui.conflicts.value.has(path) || ui.deletedOnDisk.value.has(path))) return false;
   let content = app.editor?.getContent(path) ?? doc.content;
@@ -73,12 +77,55 @@ export async function saveFile(path = app.activePath.value ?? ''): Promise<boole
 }
 
 export async function saveAll(): Promise<boolean> {
-  const dirty = [...app.docs.values()].filter((d) => d.dirty.value && !d.binary);
+  const dirty = [...app.docs.values()].filter((d) => d.dirty.value && !d.binary && !isScratchPath(d.path)); // scratch tabs: each needs a name (Ctrl+S)
   const results = await Promise.all(dirty.map((d) => save(d.path)));
   return results.every(Boolean);
 }
 
+// ---- scratch tabs (memory only, see @shared/external) --------------------------------------------
+let scratchNo = 0; // never reused in this window: a closed scratch's id stays dead (history, language choice)
+
+export async function newScratch(): Promise<void> {
+  const path = `${SCRATCH_PREFIX}untitled-${++scratchNo}.md`;
+  // saved '' = an empty scratch is not dirty and closes without a question.
+  app.docs.set(path, { path, saved: '', content: '', mtime: 0, eol: 'lf', dirty: signal(false) });
+  await openFile(path);
+  app.editor?.focus();
+}
+
+/** The question before non-empty scratch tabs are dropped: their number, since nothing else keeps them. */
+export function scratchQuestion(names: string[]): { title: string; message: string } {
+  return names.length === 1
+    ? { title: `Save ${names[0]}?`, message: 'This temporary file is not saved anywhere. It will be lost if you don’t save it.' }
+    : { title: `${names.length} temporary files are not saved`, message: 'They are not saved anywhere and will be lost if you don’t save them.' };
+}
+
+/** ONE question for all of them; Save… asks a name for each in turn (a cancelled name keeps everything open). */
+async function confirmScratch(paths: string[]): Promise<boolean> {
+  const temp = paths.filter((p) => app.docs.get(p)?.dirty.value);
+  if (!temp.length) return true;
+  const names = temp.map((p) => p.slice(SCRATCH_PREFIX.length));
+  const r = await ui.ask({
+    ...scratchQuestion(names),
+    details: temp.length > 1 ? names : undefined,
+    cancelValue: 'cancel',
+    buttons: [
+      { label: 'Cancel', value: 'cancel' },
+      { label: 'Don’t save', value: 'discard', kind: 'danger' },
+      { label: 'Save…', value: 'save', kind: 'primary' },
+    ],
+  });
+  if (r.value === 'cancel') return false;
+  if (r.value === 'save') for (const p of temp) if (!(await saveScratchAs(p))) return false;
+  return true;
+}
+
+/** Files first (autosave may settle them without a question), then the scratch tabs among `paths`. */
 export async function confirmUnsaved(paths: string[]): Promise<boolean> {
+  return (await confirmFiles(paths.filter((p) => !isScratchPath(p)))) && confirmScratch(paths.filter(isScratchPath));
+}
+
+async function confirmFiles(paths: string[]): Promise<boolean> {
   const dirty = paths.filter((p) => app.docs.get(p)?.dirty.value);
   if (!dirty.length) return true;
   if (app.settings.value.autosave && dirty.every((p) => !ui.conflicts.value.has(p))) {

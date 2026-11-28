@@ -71,6 +71,19 @@ grep -n "keyword" docs/llm/09-reference*.md
   - UI: the lazy `Banner` shows `Read only · binary file shown as text[ · first 2 MB of N MB]` + **Load all** (when windowed and ≤ 16 MB) + **Back to viewer** (`editor.close`, text dropped, card again). Status bar save state = `Read only` (`data-state="readonly"`), Ln/Col shown; tab `data-readonly` + tooltip; the editor menu hides Cut / Paste / Toggle comment / Trim / Format.
   - Not kept in the session: a restored tab shows the card again (no binary read at launch).
 
+## Scratch tabs (memory-only documents)
+
+- **Id:** `::scratch:/untitled-N.md` (`SCRATCH_PREFIX`, `isScratchPath`, `notInFolder` = outside file or scratch; `src/shared/external.ts`). Only a name: `N` is never reused in a window. The `.md` gives Markdown, icon, label.
+- **Create:** `newScratch()` (`documents.ts` wrapper -> `doc-save.ts`): a `DocState` with `saved: ''` put into `app.docs`, then `openFile`. Command `file.newScratch` (`Mod-Alt-n`, needs an open folder), `+` button in `Tabs.tsx`.
+- **Dirty** = not empty (`content !== saved`). An empty scratch closes without a question.
+- **Never written by itself:** no autosave (`noteEdited`), no `beforeunload` save, not in `saveAll`; `save(id, { auto: true })` is `false`. No backend call ever carries a scratch id (`loadDoc` returns null for a closed one).
+- **Never in the session:** `sessionSnapshot` drops it from `openTabs`, `activeTab`, `languageOverrides`; recent files skip it. Not restored.
+- **Save = Save As** (`save(id)` -> `fileops.saveScratchAs` -> `Popups.saveScratchAsNow` / `writeScratch`): `ui.promptDialog` for a workspace-relative POSIX path, every segment through `validateName`, the folder must exist in the tree, `createFile(path, '')` (refuses an existing name), tree row, `renameDocs(id, path, [])` (no `file:renamed`: no link rewrite), then the normal `save(path, { force: true })`. No native dialog, nothing outside the folder.
+- **Questions** (`confirmUnsaved` in `doc-save.ts`, the one path for tab close, window close, quit, folder switch): files first (`confirmFiles`, unchanged), then ONE `ui.ask` for the non-empty scratch tabs (`scratchQuestion`: "Save untitled-1.md?" / "3 temporary files are not saved"; Cancel / Don't save / Save…). Save… asks each name in turn; a cancelled name cancels the close. A saved scratch stays open as its file.
+- **Browser mode unload:** only the browser's own "leave site?" question (no text of ours, so no count there).
+- **Guards for a new feature:** anything that indexes, reveals, bookmarks, diffs or sends a path to the backend must skip `isScratchPath` / `notInFolder` (examples: `search/client.ts`, `knowledge/state.ts`, `git/store.ts headKey`, `bookmarks/store.ts addBookmarks`, `shell-commands.ts hasActiveInFolder`, `Popups.tabMenu`).
+- Test: `tests/unit/app/documents.test.ts`.
+
 ## Variables
 
 - **Variables:** `app.variables` (`VariablesApi` in `src/renderer/variables/api.ts`):

@@ -26,3 +26,14 @@ export function extAbsOf(id: string, win: boolean): string | null {
 export function extDisplay(id: string): string {
   return id.slice(EXT_PREFIX.length).replace(/^\/([A-Za-z]:\/)/, '$1');
 }
+
+// "Scratch tab" identity: a document that only lives in this window's memory (no file yet). Its string is
+// SCRATCH_PREFIX + a made-up name (`::scratch:/untitled-1.md`; the extension picks language, icon and tab label).
+// Never sent to the backend, never autosaved, not in the session / search / git / bookmarks: it becomes a normal
+// file only through the user's own Save (app/Popups saveScratchAsNow), inside the open folder.
+export const SCRATCH_PREFIX = '::scratch:/';
+
+export const isScratchPath = (p: string): boolean => typeof p === 'string' && p.startsWith(SCRATCH_PREFIX);
+
+/** Not a file of the open folder (outside file or scratch tab): no index, no tree row, no folder-relative path. */
+export const notInFolder = (p: string): boolean => isExtPath(p) || isScratchPath(p);

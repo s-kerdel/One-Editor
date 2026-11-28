@@ -6,6 +6,7 @@
 import { batch, signal } from '@preact/signals';
 import type { FileData, SessionState } from '@shared/api';
 import { isMarkdown } from '@shared/paths';
+import { isScratchPath } from '@shared/external';
 import { app, type DocState, type RevealTarget } from './app';
 import { RpcError } from '../platform';
 import * as ui from './ui';
@@ -73,8 +74,9 @@ export function setFolderValue<K extends FolderKey>(key: K, v: SessionState[K] |
 
 export function sessionSnapshot(): SessionState {
   return {
-    openTabs: app.tabs.value.map((t) => t.path),
-    activeTab: app.activePath.value,
+    // Scratch tabs are memory only: never in the session (tabs, active tab, language choice).
+    openTabs: app.tabs.value.map((t) => t.path).filter((p) => !isScratchPath(p)),
+    activeTab: isScratchPath(app.activePath.value ?? '') ? (ui.mru.value.find((p) => !isScratchPath(p)) ?? null) : app.activePath.value,
     sidebarWidth: Math.round(ui.sidebarWidth.value),
     sidebarVisible: app.sidebarVisible.value,
     sidebarPanel: app.sidebarPanel.value,
@@ -84,7 +86,7 @@ export function sessionSnapshot(): SessionState {
     processesHeight: Math.round(ui.processesHeight.value),
     splitRatio: Math.round(ui.splitRatio.value * 1000) / 1000,
     expanded: [...ui.expanded.value].slice(0, 2000),
-    languageOverrides: ui.languageOverrides.value,
+    languageOverrides: Object.fromEntries(Object.entries(ui.languageOverrides.value).filter(([p]) => !isScratchPath(p))),
     // Zen: what to restore on leaving (the terminal is memory only: it starts closed anyway).
     zen: zenSaved(ui.zen.value),
     ...folderState,
@@ -126,6 +128,7 @@ const PDF_RE = /\.pdf$/i;
 async function loadDoc(path: string): Promise<DocState | null> {
   const existing = app.docs.get(path);
   if (existing) return existing;
+  if (isScratchPath(path)) return null; // a closed scratch tab is gone (Go back, an old link): nothing to read
   if (PDF_RE.test(path)) {
     // A PDF is never read as text (it may be 50 MB): its viewer fetches the bytes itself.
     const doc = docFromFile(path, { path, content: '', mtime: 0, eol: 'lf', binary: true });
@@ -198,6 +201,8 @@ export const saveAll = (): Promise<boolean> => actions.load().then((m) => m.save
 const confirmUnsaved = (paths: string[]): Promise<boolean> => actions.load().then((m) => m.confirmUnsaved(paths));
 export const closeTabs = (paths: string[], opts: { skipConfirm?: boolean } = {}): Promise<void> => actions.load().then((m) => m.closeTabs(paths, opts));
 const closeTab = (path: string) => closeTabs([path]);
+/** A new scratch tab: an empty Markdown document in memory only (see @shared/external). */
+export const newScratch = (): Promise<void> => actions.load().then((m) => m.newScratch());
 
 // ---- conflicts (non-blocking: banner in the editor, never a modal) -----------------------------
 export function setConflict(path: string, disk: string, mtime: number) {
@@ -235,7 +240,7 @@ export function noteEdited(path: string, content: string) {
   doc.content = content;
   doc.dirty.value = content !== doc.saved;
   app.events.emit('doc:changed', path, content);
-  if (app.settings.value.autosave && doc.dirty.value && !ui.conflicts.value.has(path) && !ui.deletedOnDisk.value.has(path)) {
+  if (app.settings.value.autosave && !isScratchPath(path) && doc.dirty.value && !ui.conflicts.value.has(path) && !ui.deletedOnDisk.value.has(path)) {
     clearTimeout(autosaveTimers.get(path));
     autosaveTimers.set(path, setTimeout(() => void save(path, { auto: true }), Math.max(150, app.settings.value.autosaveDelayMs)));
   }
@@ -331,7 +336,7 @@ export function installDocuments() {
     window.addEventListener('beforeunload', (e) => {
       const dirty = [...app.docs.values()].filter((d: DocState) => d.dirty.value);
       if (!dirty.length) return;
-      for (const d of dirty) void save(d.path);
+      for (const d of dirty) if (!isScratchPath(d.path)) void save(d.path); // a scratch tab has no file: the browser's question is all
       e.preventDefault();
     });
   }

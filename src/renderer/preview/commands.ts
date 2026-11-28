@@ -4,6 +4,7 @@
 import { app } from '../app/app';
 import { registerCommands } from '../app/commands';
 import { isMarkdown } from '@shared/paths';
+import { isScratchPath } from '@shared/external';
 import type { PreviewHandle } from './index';
 
 let registered = false;
@@ -12,7 +13,7 @@ export function registerPreviewCommands(): void {
   registered = true;
   const md = () => {
     const p = app.activePath.value;
-    return !!p && isMarkdown(p);
+    return !!p && isMarkdown(p) && !isScratchPath(p); // a scratch tab has no file to export from
   };
   const source = () => {
     const path = app.activePath.value!;

@@ -5,6 +5,7 @@
 import { computed, signal } from '@preact/signals';
 import type { GitEntry, GitHeadFile, GitRepoInfo, GitStatus, GitStatusReply, GitStatusResult, GitUnavailable } from '@shared/git';
 import { buildMarks, EMPTY_MARKS, type GitMarks } from './marks';
+import { isScratchPath } from '@shared/external';
 
 /** The slice of the backend this store needs. */
 export interface GitBackend {
@@ -239,6 +240,7 @@ export class GitStore {
 
   /** Cheap, sync identity of `path`'s HEAD content: changes on commit / checkout. null = nothing to compare. */
   headKey(path: string): string | null {
+    if (isScratchPath(path)) return null; // a scratch tab has no file: no change bars, no diff
     const oid = this.headOid(path);
     if (!oid) return null;
     const src = this.headPath(path);

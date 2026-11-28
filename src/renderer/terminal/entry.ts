@@ -15,6 +15,7 @@ import { createTerminalImpl } from './impl';
 import { launcherOpen } from './Panel';
 import { panelMax } from './height';
 import { AGENT_NAMES, type AgentKind } from '@shared/terminal';
+import { isScratchPath } from '@shared/external';
 import { followsAgent, readCmdSendsCtrl, readTerminalSettings, TERMINAL_SETTING_KEYS } from './settings';
 import { panelOpen } from './state';
 import { TerminalPanelSlot } from './install';
@@ -88,7 +89,7 @@ export async function runInTerminal(code: string, opts: { lang?: string | null; 
 /** The active editor's file + selection (1-based lines; a selection ending at a line start excludes that line). */
 export function editorAsk(): ClaudeAsk | null {
   const path = app.activePath.value;
-  if (!path) return null;
+  if (!path || isScratchPath(path)) return null; // a scratch tab has no file an agent could read
   const st = (app.editor?.getView?.() as EditorView | undefined)?.state;
   const sel = st?.selection.main;
   if (!st || !sel || sel.empty) return { path };

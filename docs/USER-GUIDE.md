@@ -39,6 +39,7 @@
 | Open a file | `Ctrl+P`, type part of the name, `Enter` |
 | **New window** | `Ctrl+Shift+N` — a window with the start screen, for another folder ([below](#multiple-windows)). Desktop app only |
 | New note | `Ctrl+N`, then type its name — it lands in the folder **selected in the tree** (even while you edit a file elsewhere), else next to the open file |
+| **Scratch tab** (temporary, no file) | `Ctrl+Alt+N`, the **+** after the last tab, or palette "File: New scratch tab". Markdown; change the language in the status bar. It lives **in memory only**: never autosaved, gone after a restart. `Ctrl+S` asks a name **inside the open folder** and turns it into a normal file. Closing a non-empty one (tab, window, folder switch) asks first, and says **how many** temporary files would be lost |
 | **New file of another type** | Right-click in the tree → **New file …** — pick an extension, the ones most used in this project come first. Or right-click the **+ New note** button at the bottom of the sidebar |
 | Rename / delete | `F2` / `Del` in the file tree |
 | Move | Drag the file onto a folder |

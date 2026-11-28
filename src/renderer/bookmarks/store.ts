@@ -7,6 +7,7 @@ import { app } from '../app/app';
 import { registerCommands } from '../app/commands';
 import { findNode } from '../app/tree-model';
 import { applyOp, fsMoves, isUnder, type Bookmark, type BookmarkOp } from '@shared/bookmarks';
+import { isScratchPath } from '@shared/external';
 
 export const bookmarks = signal<Bookmark[]>([]);
 /** The list of the open folder has arrived (until then a rename is sent blind, see renamed()). */
@@ -58,7 +59,7 @@ export function change(op: BookmarkOp): void {
   );
 }
 
-export const addBookmarks = (paths: string[], before?: string) => paths.length && change({ op: 'add', paths, ...(before ? { before } : {}) });
+export const addBookmarks = (paths: string[], before?: string) => (paths = paths.filter((p) => !isScratchPath(p))).length && change({ op: 'add', paths, ...(before ? { before } : {}) });
 export const removeBookmarks = (paths: string[]) => paths.length && change({ op: 'remove', paths });
 export const moveBookmarks = (paths: string[], before?: string) => paths.length && change({ op: 'move', paths, ...(before ? { before } : {}) });
 export const labelBookmark = (path: string, label: string) => change({ op: 'label', path, label });

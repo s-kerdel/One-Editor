@@ -38,6 +38,7 @@ No hit after these = **no precedent. STOP AND ASK.**
 | confirm / prompt / custom dialog | `ui.confirmDialog()`, `ui.promptDialog()`, `ui.ask()` | `src/renderer/app/ui.ts` |
 | context menu | `ui.openContextMenu(e, items)` with `ui.MenuItem[]` | `src/renderer/app/ui.ts` |
 | tree row / tab / panel menus | `rowMenu()`, `tabMenu()`, `panelMenu()` | `src/renderer/app/Popups.tsx` |
+| a document without a file (scratch tab) | `newScratch`, `isScratchPath`, `saveScratchAs` | `src/renderer/app/documents.ts`, `src/shared/external.ts`, `src/renderer/app/fileops.ts` |
 | create / rename / move / delete / duplicate files | `newNote`, `renameTo`, `moveInto`, `deletePaths`, `duplicate` | `src/renderer/app/fileops.ts` |
 | reveal a file in the tree / OS | `revealInTree`, `revealInOs` | `src/renderer/app/fileops.ts` |
 | copy text to the clipboard | `copyText` | `src/renderer/app/fileops.ts` |

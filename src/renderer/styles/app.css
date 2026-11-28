@@ -325,6 +325,7 @@ html[data-folders='one'] .se-root .se-ficon-folder { color: var(--folder-color, 
 .se-tabbar { display: flex; align-items: stretch; height: var(--tab-h); flex: none; background: var(--bg-sunken); border-bottom: 1px solid var(--border); }
 .se-tabs { flex: 1; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .se-tabs::-webkit-scrollbar { display: none; }
+.se-tab-new { flex: none; align-self: center; margin: 0 2px; } /* + after the last tab: new scratch tab */
 .se-tabs-end { flex: 1; } /* the strip's empty end (drags the window with the integrated frame) */
 .se-tab { position: relative; display: flex; align-items: center; gap: 7px; max-width: 240px; min-width: 0; padding: 0 6px 0 12px; border-right: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; user-select: none; flex: none; }
 .se-tab:hover { background: var(--bg-hover); color: var(--text); }

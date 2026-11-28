@@ -4,7 +4,7 @@ import { app } from './app';
 import * as ui from './ui';
 import { registerCommands } from './commands';
 import { closeTabs, openWorkspace, saveAll } from './documents';
-import { isExtPath } from '@shared/external';
+import { isScratchPath, notInFolder } from '@shared/external';
 import { absolutePath, openAbsolutePaths, copyText, deletePaths, duplicate, revealInOs, revealInTree, revealLabel, startCreate } from './fileops';
 import { setViewMode, updateSettings, activeIsMarkdown } from './settings';
 import { holdKeys } from './lazy';
@@ -14,7 +14,9 @@ import { closeAll } from './Tabs';
 
 const hasActive = () => !!app.activePath.value;
 /** An open file of the folder (not an outside one: no rename / delete / tree there). */
-const hasActiveInFolder = () => !!app.activePath.value && !isExtPath(app.activePath.value);
+const hasActiveInFolder = () => !!app.activePath.value && !notInFolder(app.activePath.value);
+/** An open file with a path on disk (not a scratch tab). */
+const hasActiveFile = () => !!app.activePath.value && !isScratchPath(app.activePath.value);
 
 /** `newWindow`: Shift on "Open folder…" (the folder switcher, the start screen). */
 export async function openFolderInteractive(o: { newWindow?: boolean } = {}) {
@@ -54,8 +56,8 @@ export function registerShellCommands() {
     { id: 'file.duplicate', title: 'File: Duplicate', when: hasActiveInFolder, run: () => void duplicate(app.activePath.value!) },
     { id: 'file.revealInSidebar', title: 'File: Reveal in sidebar', when: hasActiveInFolder, run: () => revealInTree(app.activePath.value!) },
     { id: 'file.revealInOs', title: `File: ${revealLabel()}`, when: hasActiveInFolder, run: () => void revealInOs(app.activePath.value!) },
-    { id: 'file.copyPath', title: 'File: Copy path', when: hasActive, run: () => void copyText(absolutePath(app.activePath.value!)) },
-    { id: 'file.copyRelativePath', title: 'File: Copy relative path', when: hasActive, run: () => void copyText(app.activePath.value!, 'Relative path') },
+    { id: 'file.copyPath', title: 'File: Copy path', when: hasActiveFile, run: () => void copyText(absolutePath(app.activePath.value!)) },
+    { id: 'file.copyRelativePath', title: 'File: Copy relative path', when: hasActiveFile, run: () => void copyText(app.activePath.value!, 'Relative path') },
     { id: 'file.openFile', title: 'File: Open file…', keywords: ['open', 'outside'], when: () => app.backend.kind === 'electron', run: () => void openFileInteractive() },
     { id: 'workspace.open', title: 'Open folder…', keywords: ['workspace', 'project'], run: () => openFolderInteractive() },
     { id: 'files.collapseAll', title: 'Files: Collapse all folders', run: collapseAll },

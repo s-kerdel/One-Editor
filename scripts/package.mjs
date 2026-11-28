@@ -78,7 +78,7 @@ const [outDir] = await packager({
   osxSign: false,
   win32metadata: {
     CompanyName: 'One',
-    FileDescription: 'One — code, Markdown and PDF editor',
+    FileDescription: 'One: Markdown, code and PDF in one fast editor',
     ProductName: 'One',
     InternalName: 'One',
     OriginalFilename: 'One.exe',
