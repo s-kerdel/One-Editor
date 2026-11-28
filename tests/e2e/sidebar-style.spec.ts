@@ -78,6 +78,82 @@ test('switch to classic in Settings: activity bar, dense tree, persisted across 
   await expect(page.locator('html')).toHaveAttribute('data-ui', 'shelf');
 });
 
+// Regression: with an 8th panel (Targets) the pills row no longer fitted next to a long active label at the
+// default width; the last pill slid out of the shelf, under its resize sash, and could not be clicked.
+for (const style of ['shelf', 'classic'] as const) {
+  test(`${style}: every panel button stays reachable (default + minimum width, any active panel, 10 panels)`, async ({ page, ws }) => {
+    await ws.server.service.saveSettings({ sidebarStyle: style });
+    await ws.open(page);
+    const btnSel = style === 'shelf' ? '.se-nav-btn' : '.se-activity-btn';
+    const ids = ['files', 'search', 'git', 'bookmarks', 'targets', 'outline', 'backlinks', 'tags'];
+    const width = () => page.locator('.se-sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    /** Buttons that are clipped, outside their bar / the shelf, under the sash, or covered at their centre. */
+    const unreachable = (active: string) =>
+      page.evaluate(
+        ({ active, btnSel, shelf }) => {
+          const a = (window as any).__secEdit;
+          a.sidebarPanel.value = active;
+          a.sidebarVisible.value = true;
+          return new Promise<string[]>((done) =>
+            requestAnimationFrame(() => {
+              const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+              const [bar, side, sash] = [box(shelf ? '.se-nav' : '.se-activity'), box('.se-sidebar'), box('.se-sidebar > .se-sash')];
+              const inside = (r: DOMRect, o: DOMRect) => r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5;
+              const bad: string[] = [];
+              for (const b of document.querySelectorAll<HTMLElement>(btnSel)) {
+                const r = b.getBoundingClientRect();
+                const name = `${b.dataset.panel ?? b.getAttribute('aria-label')} [${Math.round(r.left)}-${Math.round(r.right)} @${Math.round(r.top)}] (active: ${active}, sidebar ${Math.round(side.width)}px)`;
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                if (r.width < 16 || r.height < 16) bad.push(`${name}: too small`);
+                else if (!inside(r, bar) || (shelf && !inside(r, side))) bad.push(`${name}: outside its bar`);
+                else if (r.right > sash.left && r.left < sash.right && r.bottom > sash.top && r.top < sash.bottom) bad.push(`${name}: under the sash`);
+                else if (!hit || !b.contains(hit)) bad.push(`${name}: covered by ${(hit as HTMLElement | null)?.className}`);
+              }
+              done(bad);
+            }),
+          );
+        },
+        { active, btnSel, shelf: style === 'shelf' },
+      );
+    const checkAll = async () => {
+      for (const id of ids) expect(await unreachable(id)).toEqual([]);
+    };
+    const toMinimum = async () => {
+      const [sb, sash] = [(await page.locator('.se-sidebar').boundingBox())!, (await page.locator('.se-sidebar > .se-sash').boundingBox())!];
+      await page.mouse.move(sash.x + sash.width / 2, 400);
+      await page.mouse.down();
+      await page.mouse.move(sb.x + 130, 400, { steps: 4 }); // below the minimum (above 120, where it would tuck away)
+      await page.mouse.up();
+      expect(await width()).toBe(style === 'shelf' ? 200 : 170);
+    };
+
+    expect(await width()).toBe(260);
+    await expect(page.locator(`${btnSel}[data-panel]`)).toHaveCount(8);
+    await checkAll();
+    await toMinimum();
+    await checkAll();
+
+    // Room for growth: two more panels (10) still all reachable, at the minimum and the default width.
+    await page.evaluate(() => {
+      const a = (window as any).__secEdit;
+      const extra = (n: number) => ({ id: `extra${n}`, title: `Extra panel ${n}`, icon: `X${n}`, order: 90 + n, component: () => null });
+      a.panels.value = [...a.panels.value, extra(1), extra(2)];
+    });
+    await expect(page.locator(`${btnSel}[data-panel]`)).toHaveCount(10);
+    ids.push('extra1', 'extra2');
+    await checkAll();
+    await page.locator('.se-sidebar > .se-sash').dblclick(); // back to the default width
+    expect(await width()).toBe(260);
+    await checkAll();
+
+    // The originally failing step: a long label active (Backlinks), then a real click on the last default pill.
+    expect(await unreachable('backlinks')).toEqual([]);
+    await page.locator(`${btnSel}[data-panel="tags"]`).click({ timeout: 5000 });
+    await expect(page.locator('.se-sidebar')).toHaveAttribute('data-panel', 'tags');
+    if (style === 'shelf') await expect(page.locator('.se-nav-btn.active .se-nav-label')).toHaveText('Tags');
+  });
+}
+
 test('classic: open another project from the sidebar (folder name menu + activity bar button)', async ({ page, ws }) => {
   // A second project that is in the recent list.
   const fs = await import('node:fs/promises');

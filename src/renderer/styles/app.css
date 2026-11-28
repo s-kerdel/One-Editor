@@ -206,14 +206,17 @@ html[data-theme='light'] .se-ws-avatar { color: hsl(var(--ws-hue) 55% 42%); }@me
 .se-jump-text { flex: 1; }
 .se-jump kbd { background: transparent; border-color: var(--border); }
 
-.se-nav { display: flex; gap: 2px; padding: 3px; flex: none; border-radius: var(--radius-lg); background: var(--bg-shelf-inset); container-type: inline-size; }
-/* Inactive pills: icon only (30px, down to 20px). Active: never narrower than its full label, takes the spare room. */
-.se-nav-btn { flex: 0 1 30px; min-width: 20px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-faint); font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: background 0.14s, color 0.14s; }
+.se-nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; flex: none; border-radius: var(--radius-lg); background: var(--bg-shelf-inset); container-type: inline-size; }
+/* Inactive pills: icon only (30px, down to 18px). Active: never narrower than its full label, takes the spare room.
+   A row breaks on the 18px basis, so pills first squeeze and only then wrap: with nowrap the last ones slid out
+   of the shelf, under its sash (8 panels + a long label at the default width). The huge grow factor gives
+   spare room to the icons first (back to 30px), the rest to the active pill. */
+.se-nav-btn { flex: 1000 1 18px; max-width: 30px; height: 28px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-faint); font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: background 0.14s, color 0.14s; }
 .se-nav-btn:hover { color: var(--text); }
-.se-nav-btn.active { flex: 1 0 auto; padding: 0 7px; background: var(--bg-shelf-raised); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 0 0 1px var(--border); }
+.se-nav-btn.active { flex: 1 0 auto; max-width: none; padding: 0 7px; background: var(--bg-shelf-raised); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 0 0 1px var(--border); }
 .se-nav-btn.active .se-icon, .se-nav-btn.active svg { color: var(--accent); }
 /* Sidebar too narrow for the longest label (< ~234px): icon only, the tooltip names it. */
-@container (max-width: 219px) { .se-nav-label { display: none; } .se-nav-btn.active { flex: 0 1 30px; padding: 0; } }
+@container (max-width: 219px) { .se-nav-label { display: none; } .se-nav-btn.active { flex: 1000 1 18px; max-width: 30px; padding: 0; } }
 
 .se-shelf-foot { display: flex; align-items: center; gap: 2px; flex: none; padding-top: 6px; border-top: 1px solid var(--border); }
 .se-new-note { flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font-weight: 600; text-align: left; transition: background 0.12s, color 0.12s; }

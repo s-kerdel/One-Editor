@@ -120,7 +120,7 @@ The tree's foot says **"N selected"**. The **focused row** (where the arrows go 
 
 | Style | Looks like | Panels |
 |---|---|---|
-| **Shelf** (default) | Workspace card on top, a **Jump to…** pill (`Ctrl+P`), Recent notes, a colour per top-level folder, the editor as a raised card | Pills under the jump pill; the active pill shows its name |
+| **Shelf** (default) | Workspace card on top, a **Jump to…** pill (`Ctrl+P`), Recent notes, a colour per top-level folder, the editor as a raised card | Pills under the jump pill; the active pill shows its name. Pills that do not fit move to a second row (widen the sidebar or hide a panel for one row) |
 | **Classic** | IDE-style: icon bar on the far left, dense tree with guides, full-width status bar | Icon bar; click the open panel again to hide the sidebar |
 
 Both: `Ctrl+Shift+B` hides / shows the sidebar. In Shelf, the sidebar button at the top (or at the start of the tab strip when hidden) does the same. Classic: click the open panel's icon.
@@ -129,7 +129,7 @@ Both: `Ctrl+Shift+B` hides / shows the sidebar. In Shelf, the sidebar button at 
 
 ### Sidebar menu (order, hide)
 
-**Arrange the panel pills / icons the way you work.** Default: Files · Search · Git · Bookmarks │ Outline · Backlinks · Tags.
+**Arrange the panel pills / icons the way you work.** Default: Files · Search · Git · Bookmarks · Targets │ Outline · Backlinks · Tags.
 
 | Do this | How |
 |---|---|
