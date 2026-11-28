@@ -1,6 +1,7 @@
 // Attachment naming + placement (pure). Obsidian conventions: "Pasted image 20261118-221530.png",
 // collisions get " 1", " 2"…; location from settings `attachments.location` + `attachments.folder`.
 import { basename, dirname, extname, isMarkdown, join, normalize, stem } from '@shared/paths';
+import { notInFolder } from '@shared/external';
 import { resolveWikiTarget } from '@shared/wikilinks';
 
 export type AttachmentLocation = 'root' | 'note' | 'subfolder';
@@ -50,7 +51,8 @@ export function sanitizeFileName(name: string): string {
 /** Folder (workspace-relative, '' = root) where attachments for `notePath` go. */
 export function attachmentDir(notePath: string, location: AttachmentLocation | string | undefined, folder: string | undefined): string {
   const f = normalize(typeof folder === 'string' ? folder : 'attachments');
-  const noteDir = dirname(notePath);
+  // A scratch tab / a file outside the folder has no folder of its own (`::scratch:/…` is an id, not a path): the root.
+  const noteDir = notInFolder(notePath) ? '' : dirname(notePath);
   if (location === 'note') return noteDir;
   if (location === 'subfolder') return join(noteDir, f || 'attachments');
   return f; // 'root' (default): <workspace>/<folder>

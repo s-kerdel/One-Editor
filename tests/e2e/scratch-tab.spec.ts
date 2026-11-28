@@ -1,4 +1,5 @@
 // Scratch tabs: memory-only documents (+ button / Mod-Alt-n), Save = Save As, a question before text is dropped.
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -123,4 +124,37 @@ test('a scratch tab with text is not kept across a reload', async ({ page, ws })
   await expect(page.locator('.se-tab', { hasText: 'untitled-' })).toHaveCount(0);
   await expect(page.locator('.se-tab[data-path^="::scratch:"]')).toHaveCount(0);
   expect(await diskFiles(ws.root)).toEqual(diskBefore);
+});
+
+test('Save As: spaces around a path segment are trimmed and another extension drops the language choice; a new [[link]] in a scratch tab lands at the root', async ({ page, ws }) => {
+  await ws.open(page);
+  await page.locator('.se-tab-new').click();
+  const lang = page.getByTestId('language');
+  await lang.click();
+  await expect(page.getByTestId('picker')).toBeVisible();
+  await page.keyboard.type('json');
+  await page.keyboard.press('Enter');
+  await expect(lang).toHaveText('JSON');
+  await typeInEditor(page, 'plain words');
+
+  // Following a link to a note that does not exist: created in the folder root, never under the tab's id.
+  await page.waitForFunction(() => !!(window as any).__secEdit.openLink);
+  await page.evaluate(() => (window as any).__secEdit.openLink('[[Scratch Linked]]', '::scratch:/untitled-1.json'));
+  await expect(page.locator('.se-toast', { hasText: 'Created Scratch Linked.md' })).toBeVisible();
+  expect((await diskFiles(ws.root)).filter((f) => f.includes('scratch:') || f.endsWith('Scratch Linked.md'))).toEqual(['Scratch Linked.md']);
+  expect(fs.existsSync(path.join(ws.root, '::scratch:'))).toBe(false);
+
+  await tab(page, 'untitled-1.json').click();
+  await page.keyboard.press('Control+s');
+  await dialog(page).locator('input').fill(' notes / scratch-out.md ');
+  await dialogBtn(page, 'Save').click();
+  await expect.poll(() => ws.read('notes/scratch-out.md').catch(() => null)).toContain('plain words');
+  await expect(page.locator('.se-tab.active')).toHaveAttribute('data-path', 'notes/scratch-out.md');
+  // Saved as .md: Markdown again, not the JSON picked for the scratch tab (that choice would persist with the session).
+  await expect(lang).toHaveText('Markdown');
+  await expect(tab(page, 'scratch-out.md')).not.toHaveClass(/dirty/);
+  await page.reload();
+  await page.waitForSelector('html[data-ready="true"]', { state: 'attached' });
+  await expect(page.locator('.se-tab.active')).toHaveAttribute('data-path', 'notes/scratch-out.md');
+  await expect(lang).toHaveText('Markdown');
 });

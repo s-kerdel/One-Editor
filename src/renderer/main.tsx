@@ -24,6 +24,7 @@ import { installOverview, preloadOverview } from './overview';
 import { installTerminal } from './terminal/install';
 import { installGitLazy } from './git/install';
 import { installNav } from './nav/install';
+import { installVariablesLazy } from './variables/slot';
 import { brandTitle } from '@shared/brand';
 import { preloadZenUi } from './app/zen';
 
@@ -66,6 +67,7 @@ async function boot() {
   installTerminal(); // desktop shell panel; everything but two key bindings loads on idle / first use
   installGitLazy(); // Source control pill + slots; the git chunk loads on idle
   installNav(); // Go back / forward: keys + mouse side buttons; the recorder loads on idle
+  installVariablesLazy(); // Targets panel entry + Switch target key; the variables chunk loads on idle / first use
   // ---- /feature modules ----
 
   // Already in flight since module start when classic was the saved style: no half-drawn sidebar.

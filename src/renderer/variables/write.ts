@@ -61,6 +61,32 @@ export function setValue(text: string, where: 'file' | 'note', path: string[], v
   return insertDeep(text, region, doc, path, formatYamlScalar(value)) ?? rebuild(text, region, doc, (d) => d.setIn(path, value));
 }
 
+/**
+ * Several NEW values as ONE change after ONE parse (paste scope: hundreds of targets, not a parse each).
+ * null = not possible that way (no block yet, a flow / empty parent, a value that exists, two entries that
+ * need the same new parent): the caller then uses setValue per entry.
+ */
+export function insertValues(text: string, entries: ReadonlyArray<{ path: string[]; value: string }>): TextChange | null {
+  const region = findYamlRegion(text);
+  if (!region || !entries.length) return null;
+  const doc = parseDocument(text.slice(region.from, region.to), { uniqueKeys: false });
+  if (doc.errors.length) throw new Error(`Fix the YAML first: ${doc.errors[0].message.split('\n')[0]}`);
+  const made = new Set<string>();
+  const edits: Array<TextChange & { depth: number }> = [];
+  for (const e of entries) {
+    if (doc.getIn(e.path, true) != null) return null;
+    let depth = e.path.length - 1;
+    while (depth > 0 && !isMap(doc.getIn(e.path.slice(0, depth), true))) depth--;
+    const key = JSON.stringify(e.path.slice(0, depth + 1));
+    const c = made.has(key) ? null : insertDeep(text, region, doc, e.path, formatYamlScalar(e.value));
+    if (!c) return null;
+    made.add(key);
+    edits.push({ ...c, depth });
+  }
+  // Same spot (a new field of the last target, then new targets after it): the deeper line goes first.
+  return mergeChanges(text, edits.sort((a, b) => a.from - b.from || b.depth - a.depth));
+}
+
 /** Adds `name` to the `secrets:` list at `listPath` (default top-level) unless it is already there. */
 export function addSecretName(text: string, name: string, listPath: string[] = ['secrets']): TextChange | null {
   const region = findYamlRegion(text);
@@ -158,6 +184,63 @@ function newBlock(text: string, path: string[], value: string | null, secret?: s
 /** A note without frontmatter: add one holding just this value. */
 function newFrontmatter(_text: string, path: string[], value: string): TextChange {
   return { from: 0, to: 0, insert: `---\n${stringify(nested(path, value), { lineWidth: 0 })}---\n` };
+}
+
+/**
+ * Renames keys in the YAML block (comments and layout stay): the variable `name[0]` → `name[1]` wherever
+ * it is a `vars` key, a target field or a `secrets:` entry (top level and every env), and / or the target
+ * `target[0]` → `target[1]` (also in `secrets: [TARGET.field]`). Edits are ascending; the caller checks clashes.
+ */
+export function renameKeys(text: string, r: { name?: [string, string]; target?: [string, string] }): TextChange[] {
+  const region = findYamlRegion(text);
+  if (!region) return [];
+  const doc = parseDocument(text.slice(region.from, region.to), { uniqueKeys: false });
+  if (doc.errors.length) throw new Error(`Fix the YAML first: ${doc.errors[0].message.split('\n')[0]}`);
+  const edits: TextChange[] = [];
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const swap = (node: unknown, to: string) => {
+    if (isScalar(node) && node.range) edits.push({ from: region.from + node.range[0], to: region.from + node.range[1], insert: formatYamlScalar(to, node.type === 'PLAIN' ? null : node.type) });
+  };
+  const sub = (map: unknown, key: string): unknown => (isMap(map) ? map.get(key, true) : undefined);
+  const keys = (map: unknown, from: string, to: string, ci: boolean) => {
+    for (const p of isMap(map) ? map.items : []) {
+      const k = isScalar(p.key) ? String(p.key.value ?? '') : '';
+      if (ci ? same(k, from) : k === from) swap(p.key, to);
+    }
+  };
+  const envs = sub(doc.contents, 'envs');
+  for (const scope of [doc.contents, ...(isMap(envs) ? envs.items.map((p) => p.value) : [])]) {
+    const targets = sub(scope, 'targets');
+    if (r.name) {
+      keys(sub(scope, 'vars'), r.name[0], r.name[1], false);
+      for (const t of isMap(targets) ? targets.items : []) keys(t.value, r.name[0], r.name[1], false);
+    }
+    if (r.target) keys(targets, r.target[0], r.target[1], true);
+    const secrets = sub(scope, 'secrets');
+    for (const it of isSeq(secrets) ? secrets.items : [secrets]) {
+      if (!isScalar(it) || typeof it.value !== 'string') continue;
+      const dot = it.value.indexOf('.');
+      let t = dot > 0 ? it.value.slice(0, dot) : null;
+      let n = it.value.slice(dot > 0 ? dot + 1 : 0);
+      if (t && r.target && same(t, r.target[0])) t = r.target[1];
+      if (r.name && n === r.name[0]) n = r.name[1];
+      const next = t ? `${t}.${n}` : n;
+      if (next !== it.value) swap(it, next);
+    }
+  }
+  return edits.sort((a, b) => a.from - b.from);
+}
+
+/** Several edits (ascending, not overlapping) as ONE change: one write, one undo step. */
+export function mergeChanges(text: string, edits: TextChange[]): TextChange | null {
+  if (!edits.length) return null;
+  let insert = '';
+  let pos = edits[0].from;
+  for (const e of edits) {
+    insert += text.slice(pos, e.from) + e.insert;
+    pos = e.to;
+  }
+  return { from: edits[0].from, to: pos, insert };
 }
 
 export function applyChange(text: string, c: TextChange | null): string {

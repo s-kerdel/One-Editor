@@ -260,7 +260,7 @@ export class MathWidget extends WidgetType {
 }
 
 /** Language label + copy button (+ "Run in terminal" for shell code in the desktop app) pinned to the top-right of a fenced code block.
- *  With {{variables}}: copy / run use the resolved text, an OS hint and "Copy / Run for targets…" (../variables). */
+ *  With {{variables}}: copy / run use the resolved text, an OS hint, the resolved first line and "Copy / Run for targets…" (../variables). */
 export class CodeHeaderWidget extends WidgetType {
   constructor(
     readonly lang: string,
@@ -270,7 +270,7 @@ export class CodeHeaderWidget extends WidgetType {
     super();
   }
   eq(o: CodeHeaderWidget) {
-    return o.lang === this.lang && o.info === this.info && o.vars?.os === this.vars?.os && o.vars?.multi === this.vars?.multi;
+    return o.lang === this.lang && o.info === this.info && o.vars?.os === this.vars?.os && o.vars?.multi === this.vars?.multi && o.vars?.preview === this.vars?.preview;
   }
   toDOM(view: EditorView) {
     const wrap = document.createElement('span');
@@ -288,6 +288,13 @@ export class CodeHeaderWidget extends WidgetType {
       label.className = 'se-cb-lang';
       label.textContent = this.lang;
       wrap.appendChild(label);
+    }
+    if (this.vars?.preview) {
+      // What the first {{…}} line runs as (../variables; secrets stay ••••).
+      const pv = document.createElement('span');
+      pv.className = 'se-cb-preview';
+      pv.title = pv.textContent = `→ ${this.vars.preview}`;
+      wrap.appendChild(pv);
     }
     const button = (cls: string, title: string, ic: string, onClick: (pos: number, code: string) => void) => {
       const b = document.createElement('button');

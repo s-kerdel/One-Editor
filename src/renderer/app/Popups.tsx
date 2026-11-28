@@ -175,7 +175,8 @@ export async function commitCreateNow(parent: string, kind: 'file' | 'dir', rawN
 export async function writeScratch(id: string, raw: string): Promise<string | null> {
   const doc = app.docs.get(id);
   if (!doc || !isScratchPath(id) || !app.workspace.value) return 'Nothing to save';
-  const segs = raw.trim().split('/');
+  // Trimmed per segment, as validateName reads it: `notes / a.md` is notes/a.md (an empty segment is refused there).
+  const segs = raw.split('/').map((s) => s.trim());
   // Every segment is a plain name: no "..", no drive, no absolute path, so the file stays inside the folder.
   for (const s of segs) {
     const invalid = validateName(s);
@@ -192,6 +193,12 @@ export async function writeScratch(id: string, raw: string): Promise<string | nu
     doc.mtime = (await app.backend.createFile(path, '')).mtime;
   } catch (err) {
     return errText(err);
+  }
+  // Saved under another extension: the scratch tab's language choice does not follow (out.md would stay "JSON"
+  // across restarts, the override is saved with the session).
+  if (extname(path).toLowerCase() !== extname(id).toLowerCase()) {
+    dropLanguageOverrides([id]);
+    app.editor?.setLanguage?.(id, null);
   }
   batch(() => {
     setTree((t) => insertNode(t, { name: basename(path), path, kind: 'file', mtime: Date.now() }));
@@ -568,6 +575,10 @@ export function DialogHost() {
           e.stopPropagation();
           if (e.key === 'Escape') done(d.cancelValue ?? 'cancel');
           else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') done(primary.value);
+          else return;
+          // Handled here: the caller may put the focus back in the editor before this key's keypress
+          // arrives, and the editor would then insert a line break.
+          e.preventDefault();
         }}
       >
         <h2 class="se-dialog-title">{d.title}</h2>

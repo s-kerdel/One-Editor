@@ -60,8 +60,8 @@ test('add from the tree (one row, a selection), a tab, the palette; open a file;
   await expect.poll(() => storedPaths(ws)).toEqual(['README.md', 'code', 'notes', 'notes/Daily notes.md', 'notes/windows-crlf.md']);
 
   // The panel: 4th pill by default, rows in that order; a click opens a file, a folder unfolds inline.
-  await expect(page.locator('.se-nav-btn')).toHaveCount(7);
-  expect(await page.locator('.se-nav-btn').evaluateAll((els) => els.map((e) => e.getAttribute('data-panel')))).toEqual(['files', 'search', 'git', 'bookmarks', 'outline', 'backlinks', 'tags']);
+  await expect(page.locator('.se-nav-btn')).toHaveCount(8);
+  expect(await page.locator('.se-nav-btn').evaluateAll((els) => els.map((e) => e.getAttribute('data-panel')))).toEqual(['files', 'search', 'git', 'bookmarks', 'targets', 'outline', 'backlinks', 'tags']);
   await pill(page, 'bookmarks').click();
   await expect.poll(() => bmRows(page)).toEqual(['README.md', 'code', 'notes', 'notes/Daily notes.md', 'notes/windows-crlf.md']);
   await expect(bm(page, 'notes/Daily notes.md').locator('.se-bm-hint')).toHaveText('notes');

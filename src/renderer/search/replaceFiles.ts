@@ -44,31 +44,41 @@ function setOpenDoc(path: string, before: string, after: string, edits?: Array<{
   void before;
 }
 
-export async function replaceInFiles(targets: ReplaceTarget[], query: string, opts: SearchOptions, replacement: string): Promise<ReplaceOutcome> {
+type Edit = { from: number; to: number; insert: string };
+
+/** Position-based edits per file, planned from its CURRENT text (`plan` returns a message to stop the batch). */
+export async function editFiles<T extends { path: string }>(targets: T[], plan: (content: string, target: T) => Edit[] | string): Promise<ReplaceOutcome> {
   const out: ReplaceOutcome = { files: 0, replaced: 0, errors: [], undo: [] };
   for (const t of targets) {
     try {
       const cur = await currentContent(t.path);
-      const plan = planReplace(t.path, cur.content, query, opts, replacement, t.lines);
-      if (plan.error) {
-        out.errors.push(plan.error);
+      const edits = plan(cur.content, t);
+      if (typeof edits === 'string') {
+        out.errors.push(edits);
         break;
       }
-      if (!plan.edits.length) continue;
-      const after = applyEdits(cur.content, plan.edits);
-      if (cur.open) setOpenDoc(t.path, cur.content, after, plan.edits);
+      if (!edits.length) continue;
+      const after = applyEdits(cur.content, edits);
+      if (cur.open) setOpenDoc(t.path, cur.content, after, edits);
       else {
         await app.backend.writeFile(t.path, after, { expectedMtime: cur.mtime, eol: cur.eol });
         searchClient.upsert(t.path, after);
       }
       out.files++;
-      out.replaced += plan.edits.length;
+      out.replaced += edits.length;
       out.undo.push({ path: t.path, before: cur.content, after, open: cur.open });
     } catch (err) {
       out.errors.push(`${t.path}: ${(err as Error).message}`);
     }
   }
   return out;
+}
+
+export function replaceInFiles(targets: ReplaceTarget[], query: string, opts: SearchOptions, replacement: string): Promise<ReplaceOutcome> {
+  return editFiles(targets, (content, t) => {
+    const plan = planReplace(t.path, content, query, opts, replacement, t.lines);
+    return plan.error ?? plan.edits;
+  });
 }
 
 /** Revert a replace batch, skipping files that changed since. */

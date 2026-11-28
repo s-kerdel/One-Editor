@@ -38,6 +38,10 @@ describe('attachment location', () => {
     expect(attachmentDir('notes/a/b.md', 'subfolder', 'assets')).toBe('notes/a/assets');
     expect(attachmentDir('notes/b.md', 'subfolder', undefined)).toBe('notes/attachments');
     expect(attachmentDir('n.md', 'root', '../outside/./x')).toBe('outside/x');
+    // A scratch tab / a file outside the folder: its id is not a folder, the image goes to the root side.
+    expect(attachmentDir('::scratch:/untitled-1.md', 'note', undefined)).toBe('');
+    expect(attachmentDir('::scratch:/untitled-1.md', 'subfolder', 'assets')).toBe('assets');
+    expect(attachmentDir('::scratch:/untitled-1.md', 'root', undefined)).toBe('attachments');
   });
 });
 

@@ -8,6 +8,7 @@ import { Icon } from '../app/icons';
 import * as ui from '../app/ui';
 import { activeEnv, activeTarget, dangerPattern, fileData, frontmatterText, nearestFile, noteMeta, setWsState, version } from './store';
 import { envNames, isDangerEnv, targetFields, targetNames } from './resolve';
+import { MAX_SCOPE, parseScope } from './scope';
 
 // ---- modal helper -------------------------------------------------------------------------------
 
@@ -35,7 +36,7 @@ const stop = (e: Event) => e.stopPropagation();
 // ---- status bar ---------------------------------------------------------------------------------
 
 /** Context of the status-bar pills: the active note (or the folder root without one). */
-function pillContext() {
+export function pillContext() {
   version.value; // re-render on data / selection changes
   const path = app.activePath.value;
   const varsPath = nearestFile(path ?? '_.md');
@@ -66,6 +67,8 @@ export function openTargetPicker(anchor?: Element | null) {
     items: [
       { label: 'No target', checked: !cur, run: () => setWsState({ target: null }) },
       ...targetNames(c.file, c.env).map((t, i) => ({ label: t, detail: targetSummary(c.file, c.env, t), checked: t === cur, separator: i === 0, run: () => setWsState({ target: t }) })),
+      // No `detail`: in the 270px picker it took the row and cut the label down to "Pas…".
+      { label: 'Add targets from a list…', separator: true, run: () => void pasteScope() },
     ],
   };
 }
@@ -76,18 +79,11 @@ export function targetSummary(file: ReturnType<typeof fileData>, env: string | n
   return [f.get('ip')?.value ?? f.get('host')?.value, f.get('os')?.value].filter(Boolean).join(' · ');
 }
 
-const Crosshair = () => (
-  <svg class="se-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="8" />
-    <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
-  </svg>
-);
-
 export function VarsStatus() {
   const c = pillContext();
   const envs = envNames(c.file);
   const targets = targetNames(c.file, c.env);
-  if (!envs.length && !targets.length && !c.env && !c.target) return null;
+  if (!app.workspace.value) return null;
   const danger = isDangerEnv(c.env, dangerPattern());
   const fromNote = (k: 'env' | 'target') => (c.meta?.[k] ? ', set by this note’s frontmatter' : '');
   return (
@@ -104,19 +100,20 @@ export function VarsStatus() {
           <Icon name="chevronDown" size={11} />
         </button>
       )}
-      {(targets.length > 0 || c.target) && (
+      {
+        // Always there (also with no targets yet): its picker is the way in ("Paste scope…").
         <button
           class={`se-status-item se-status-btn se-vars-pill${c.meta?.target ? ' is-note' : ''}`}
           data-testid="vars-target"
           aria-haspopup="listbox"
-          title={`Target: ${c.target ?? 'none'}${c.target ? ` (${targetSummary(c.file, c.env, c.target) || 'not defined here'})` : ''}${fromNote('target')}. Click to switch`}
+          title={`Target: ${c.target ?? 'none'}${c.target ? ` (${targetSummary(c.file, c.env, c.target) || 'not defined here'})` : ''}${fromNote('target')}. Click to ${targets.length ? 'switch' : 'add targets'}`}
           onClick={(e) => openTargetPicker(e.currentTarget)}
         >
-          <Crosshair />
+          <Icon name="crosshair" size={12} />
           {c.target ?? 'no target'}
           <Icon name="chevronDown" size={11} />
         </button>
-      )}
+      }
     </>
   );
 }
@@ -371,7 +368,8 @@ function TargetsDialog({ choices, canRun, preselect, close }: { choices: TargetC
         onKeyDown={(e) => {
           stop(e);
           if (e.key === 'Escape') close(null);
-          else if (e.key === 'Enter' && n && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type === 'search') close({ targets: list, how: 'copy' });
+          // preventDefault: closing puts the focus back in the editor, where this key's keypress would add a line.
+          else if (e.key === 'Enter' && n && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type === 'search') (e.preventDefault(), close({ targets: list, how: 'copy' }));
         }}
       >
         <h2 class="se-dialog-title">Copy / Run for targets</h2>
@@ -410,6 +408,70 @@ function TargetsDialog({ choices, canRun, preselect, close }: { choices: TargetC
           )}
           <button type="button" class="se-btn primary" disabled={!n} onClick={() => close({ targets: list, how: 'copy' })}>
             Copy {n || ''} command{n === 1 ? '' : 's'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- paste scope --------------------------------------------------------------------------------
+
+/** "Paste scope": a list of IPs / hosts becomes `targets:` in the nearest variables.md (made when there is none). */
+export async function pasteScope(): Promise<void> {
+  const text = await openModal<string>((close) => <ScopeDialog close={close} />);
+  if (!text) return;
+  const { targets, skipped } = parseScope(text);
+  const skip = skipped ? `skipped ${skipped} line${skipped === 1 ? '' : 's'} (one IP or host name per line; no ranges)` : '';
+  if (!targets.length) return void app.toast(`No targets added${skip ? `: ${skip}` : ''}`, 'info', 5000);
+  try {
+    const r = await app.variables!.addTargets(app.activePath.value ?? '_.md', targets.slice(0, MAX_SCOPE));
+    const n = r.add.length;
+    const over = targets.length - MAX_SCOPE;
+    // Nothing is overwritten, and the toast says what happened to every line.
+    const more = [r.renamed.length ? `${r.renamed.length} renamed, the name was taken (${r.renamed[0]})` : '', r.same ? `${r.same} already there` : '', over > 0 ? `${over} left out (at most ${MAX_SCOPE} per paste)` : '', skip].filter(Boolean).join(', ');
+    app.toast(`${n ? `Added ${n} target${n === 1 ? '' : 's'}` : 'No targets added'}${more ? `${n ? ', ' : ': '}${more}` : ''}`, n ? 'success' : 'info', more ? 5000 : 2500);
+  } catch (err) {
+    app.toast(String((err as Error)?.message ?? err), 'error', 6000);
+  }
+}
+
+function ScopeDialog({ close }: { close: (v: string | null) => void }) {
+  const [text, setText] = useState('');
+  const area = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => area.current?.focus(), []);
+  const r = useMemo(() => parseScope(text), [text]);
+  const n = r.targets.length;
+  return (
+    <div class="se-overlay se-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
+      <div
+        class="se-dialog se-vars-scope"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paste scope"
+        data-testid="vars-scope"
+        onKeyDown={(e) => {
+          stop(e);
+          if (e.key === 'Escape') (e.preventDefault(), close(null));
+          // Paste, Enter: done. Shift+Enter is the new line when typing a list by hand.
+          else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (e.target as HTMLElement).tagName === 'TEXTAREA') (e.preventDefault(), n && close(text));
+        }}
+      >
+        <h2 class="se-dialog-title">Paste scope</h2>
+        <p class="se-dialog-msg">
+          One target per line: <code>10.0.0.5</code>, <code>web01.corp.local</code> or <code>dc01 10.0.0.5</code>. Enter adds them, Shift+Enter starts a new line.
+        </p>
+        <textarea ref={area} class="se-input se-vars-scope-text" aria-label="Targets, one per line" rows={8} spellcheck={false} placeholder={'10.0.0.5\nweb01.corp.local\ndc01 10.0.0.5'} value={text} onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
+        <div class="se-vars-scope-count" data-testid="vars-scope-count">
+          {n} target{n === 1 ? '' : 's'}
+          {r.skipped > 0 && ` · ${r.skipped} line${r.skipped === 1 ? '' : 's'} skipped`}
+        </div>
+        <div class="se-dialog-buttons">
+          <button type="button" class="se-btn" onClick={() => close(null)}>
+            Cancel
+          </button>
+          <button type="button" class="se-btn primary" disabled={!n} onClick={() => close(text)}>
+            Add {n || ''} target{n === 1 ? '' : 's'}
           </button>
         </div>
       </div>

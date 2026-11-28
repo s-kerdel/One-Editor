@@ -10,23 +10,32 @@ import { registerCommands } from '../app/commands';
 import { updateSettings } from '../app/settings';
 import { docPath } from '../editor/host';
 import type { CodeCtx, VariablesApi, VarsProvider } from './api';
-import { codeAtCursor, setVarsProvider } from './cm';
+import { codeAtCursor, loadVariables, placeholderAt, setVarsProvider } from './cm';
 import { varsStatus } from './slot';
 import { copyableCode } from '../terminal/run';
 import * as S from './store';
 import { describe, envNames, expandForTargets, lookup, MASK, osMismatch, parseFenceInfo, resolveText, targetFields, targetNames, vaultKeyFor, type Lookup, type Missing, type Scope } from './resolve';
-import { addSecretName, setValue } from './write';
-import { editChipDialog, missingForm, openEnvPicker, openTargetPicker, targetsDialog, targetSummary, VarsStatus } from './ui';
+import { addSecretName, applyChange, insertValues, setValue } from './write';
+import { promptDialog } from '../app/ui';
+import { freeTargets, parseScope } from './scope';
+import { editChipDialog, missingForm, openEnvPicker, openTargetPicker, pasteScope, targetsDialog, targetSummary, VarsStatus } from './ui';
 import type { VarDef } from './parse';
+
+// One chunk for the whole feature: the sidebar panel's stub (./slot) takes it from here.
+export { TargetsPanel } from './Panel';
+import { panelEdit } from './Panel';
+import { openMap } from './Map';
 
 const short = (s: string, n = 60) => {
   const one = s.replace(/\n/g, ' ⏎ ');
   return one.length > n ? `${one.slice(0, n - 1)}…` : one;
 };
 
-const inTemplates = (path: string) => {
-  const dir = String(S.setting('templates.folder', 'templates')).replace(/^\/+|\/+$/g, '');
-  return !!dir && (path === dir || path.startsWith(`${dir}/`));
+const inTemplates = S.inTemplates;
+
+const placeholderAtCursor = () => {
+  const v = app.editor?.getView?.() as EditorView | undefined;
+  return v?.state ? placeholderAt(v.state, v.state.selection.main.head) : null;
 };
 
 const fileLabelFor = (path: string) => S.nearestFile(path) ?? S.fileName();
@@ -157,11 +166,13 @@ const provider: VarsProvider = {
   skipChips: (path) => S.isVarsFile(path) || inTemplates(path),
   isVarsFile: S.isVarsFile,
   chip: chipFor,
-  codeHeader(path, fm, info) {
+  codeHeader(path, fm, info, line) {
     const s = S.scopeFor(path, fm, info);
     const lang = parseFenceInfo(info).lang;
     const os = s.target ? targetFields(s.file, s.env, s.target)?.get('os')?.value : null;
-    return { os: osMismatch(lang, os), multi: targetNames(s.file, s.env).length > 0 };
+    // What Copy / Run would give for that line; display mode keeps secrets masked. Nothing resolved = no line.
+    const text = line ? resolveText(line, s, { mode: 'display', input: S.remembered() }).text : line;
+    return { os: osMismatch(lang, os), multi: targetNames(s.file, s.env).length > 0, preview: text && text !== line ? short(text, 200) : undefined };
   },
   completions: completionsFor,
   editChip: (a, p, fm, i, n) => void editChip(a, p, fm, i, n),
@@ -315,9 +326,112 @@ export const api: VariablesApi = {
     }
     return renames;
   },
+  async addTargets(path, targets) {
+    await S.prepare(path);
+    const s = S.scopeFor(path, S.frontmatterText(path), null);
+    // Never overwrite (as saveValues): a taken name with another value gets a suffix, the same value is skipped.
+    const plan = freeTargets(targets, (n, f) => {
+      const d = targetFields(s.file, s.env, n)?.get(f);
+      return d ? (d.value ?? '') : undefined;
+    });
+    const entries = plan.add.map((t) => ({ path: ['targets', t.name, t.field], value: t.value }));
+    // One change (one undo step, one write): each edit keeps comments and order.
+    await S.writeChange(S.nearestFile(path) ?? S.fileName(), (text) => {
+      // The first makes the block / `targets:` when missing; the rest go in after ONE more parse when they can.
+      let next = entries[0] ? applyChange(text, setValue(text, 'file', entries[0].path, entries[0].value)) : text;
+      const rest = entries.slice(1);
+      const all = insertValues(next, rest);
+      if (all) next = applyChange(next, all);
+      else for (const e of rest) next = applyChange(next, setValue(next, 'file', e.path, e.value));
+      if (next === text) return null;
+      let a = 0;
+      while (a < text.length && text[a] === next[a]) a++;
+      let b = 0;
+      while (b < text.length - a && b < next.length - a && text[text.length - 1 - b] === next[next.length - 1 - b]) b++;
+      return { from: a, to: text.length - b, insert: next.slice(a, next.length - b) };
+    });
+    const first = plan.add[0] ?? targets[0];
+    if (!S.activeTarget() && first) S.setWsState({ target: first.name });
+    return plan;
+  },
+  nameForValue(path, text) {
+    const v = text.trim();
+    if (v.length < 2 || v.includes('\n') || S.isVarsFile(path) || inTemplates(path)) return null;
+    const s = S.scopeFor(path, S.frontmatterText(path), null);
+    // Only a name that resolves to this value HERE (an env / note override can hide a top-level var).
+    // The name becomes note text ({{name}}): a YAML key that is not a plain placeholder name is never offered.
+    const ok = (name: string) => {
+      if (!/^[A-Za-z_][\w.-]*$/.test(name)) return false;
+      const l = lookup(s, name);
+      return !l.secret && l.value === v;
+    };
+    for (const d of s.file?.vars.values() ?? []) if (d.value === v && ok(d.name)) return d.name;
+    for (const t of targetNames(s.file, s.env)) for (const [k, d] of targetFields(s.file, s.env, t) ?? []) if (d.value === v && ok(`${t}.${k}`)) return `${t}.${k}`;
+    return null;
+  },
 };
 
+// ---- selection → placeholder (editor right-click) ------------------------------------------------
+
+/** "Make variable…" / "Add as target…" / "Use {{name}}": the selected value is saved where it belongs
+ *  (secrets → vault) and the selection becomes its placeholder, as one edit (one undo step). */
+export async function capture(view: EditorView, kind: 'var' | 'target' | 'use'): Promise<void> {
+  const path = view.state.facet(docPath);
+  const doc = view.state.doc;
+  const { from, to } = view.state.selection.main;
+  const raw = view.state.sliceDoc(from, to);
+  const text = raw.trim();
+  if (!text || text.includes('\n')) return;
+  let a = from + raw.indexOf(text);
+  const b = a + text.length;
+  let name: string | null = null;
+  try {
+    if (kind === 'use') name = api.nameForValue(path, text);
+    else if (kind === 'target') {
+      const t = parseScope(text).targets[0];
+      if (!t) return void app.toast('Not an IP address or host name', 'info');
+      const asked = (await promptDialog(`Add ${t.value} as target`, t.name, 'Target name', 'Add target'))?.replace(/\s+/g, '-');
+      if (!asked) return;
+      if (!/^[A-Za-z_][\w-]*$/.test(asked)) return void app.toast('Names start with a letter and use letters, digits, - and _', 'info');
+      await S.prepare(path);
+      const s = S.scopeFor(path, S.frontmatterText(path), null);
+      // Never overwrite: a target of that name with another value gets the next free name.
+      let n = asked;
+      let cur = targetFields(s.file, s.env, n)?.get(t.field);
+      for (let k = 2; cur && cur.value !== t.value; k++) cur = targetFields(s.file, s.env, (n = `${asked}${k}`))?.get(t.field);
+      if (!cur) await api.addTargets(path, [{ name: n, field: t.field, value: t.value }]);
+      name = `${n}.${t.field}`;
+    } else {
+      const { secretKind, secretValue } = await import('./smartpaste');
+      const secret = secretKind(text);
+      // `password=…`: only the value part becomes the placeholder.
+      const value = secret ? secretValue(text) : text;
+      a = b - value.length;
+      const asked = (await promptDialog(`Make variable from “${secret ? MASK : short(value, 40)}”`, secret ?? '', 'Variable name', 'Make variable'))?.replace(/\s+/g, '_');
+      if (!asked) return;
+      if (!/^[A-Za-z_][\w-]*$/.test(asked)) return void app.toast('Names start with a letter and use letters, digits, - and _', 'info');
+      name = (await api.saveValues(path, [{ name: asked, value, secret: !!secret }])).get(asked) ?? asked;
+    }
+  } catch (err) {
+    return void fail(err);
+  }
+  if (!name || view.state.doc !== doc) return; // edited meanwhile: the selection is no longer what is there
+  const insert = `{{${name}}}`;
+  view.dispatch({ changes: { from: a, to: b, insert }, selection: { anchor: a + insert.length }, userEvent: 'input', scrollIntoView: true });
+  view.focus();
+}
+
 // ---- commands -----------------------------------------------------------------------------------
+
+/** "Rename variable…" (editor right-click, command). ./rename arrives with the retrofit chunk: a chunk of its
+ *  own makes the bundler split ./store and ./ui out of this one, and each extra file name is startup bytes. */
+export const rename = (path: string | null, name?: string) => import('./retrofit-ui').then((m) => m.renameVariable(path, name));
+
+/** For ./slot (startup stubs): this module, installed. */
+export const ready = loadVariables;
+
+/** The target picker, on the status-bar pill (./slot binds Mod-Shift-e to this before the chunk is in). */
+export const switchTarget = () => openTargetPicker(document.querySelector('[data-testid="vars-target"]'));
 
 async function openVariablesFile() {
   const p = app.activePath.value;
@@ -337,6 +451,8 @@ export function installVariables(): void {
   app.variables = api;
   setVarsProvider(provider);
   varsStatus.value = VarsStatus;
+  // The panel's MISSING rows open the chip editor (./Panel cannot import this module: it is re-exported here).
+  panelEdit.run = (anchor, path, name) => void editChip(anchor, path, S.frontmatterText(path), null, name);
   S.bump(); // a preview rendered before the chunk arrived shows raw placeholders until now
   const status = () => document.querySelector<HTMLElement>('[data-testid="vars-env"]');
   const hasEnvs = () => envNames(S.fileData(S.nearestFile(app.activePath.value ?? '_.md'))).length > 0;
@@ -355,9 +471,14 @@ export function installVariables(): void {
       title: 'Switch target…',
       category: 'Variables',
       keywords: ['host', 'server', 'machine', 'target'],
-      when: hasTargets,
-      run: () => openTargetPicker(document.querySelector('[data-testid="vars-target"]')),
+      keys: ['Mod-Shift-e'], // no `when`: with no targets yet the picker offers "Paste scope…"
+      run: switchTarget,
     },
+    { id: 'variables.pasteScope', title: 'Paste scope…', category: 'Variables', keywords: ['add targets', 'scope', 'ips', 'hosts', 'import'], run: () => void pasteScope() },
+    // The dialog and its detection load on the command (./retrofit-ui).
+    { id: 'variables.retrofit', title: 'Replace values with variables…', category: 'Variables', keywords: ['retrofit', 'convert', 'ip', 'host', 'placeholders', 'old notes'], run: () => void import('./retrofit-ui').then((m) => m.retrofit()) },
+    { id: 'variables.rename', title: 'Rename variable…', category: 'Variables', keywords: ['rename', 'placeholder', 'refactor', 'name'], run: () => void rename(app.activePath.value, placeholderAtCursor() ?? undefined) },
+    { id: 'variables.map', title: 'Show map', category: 'Variables', keywords: ['graph', 'diagram', 'overview', 'targets', 'usage', 'used', 'links'], run: () => void openMap() },
     { id: 'variables.openFile', title: `Open ${S.fileName()}`, category: 'Variables', keywords: ['variables', 'targets', 'environments', 'yaml'], run: () => void openVariablesFile() },
     {
       id: 'variables.forTargets',

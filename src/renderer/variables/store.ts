@@ -23,6 +23,10 @@ export const fileName = () => String(setting('variables.fileName', 'variables.md
 export const showValues = () => setting<boolean>('variables.showValues', true) !== false;
 export const dangerPattern = () => String(setting('variables.dangerEnvs', DEFAULT_DANGER));
 export const isVarsFile = (path: string) => basename(path).toLowerCase() === fileName().toLowerCase();
+export const inTemplates = (path: string) => {
+  const dir = String(setting('templates.folder', 'templates')).replace(/^\/+|\/+$/g, '');
+  return !!dir && (path === dir || path.startsWith(`${dir}/`));
+};
 
 let bumpQueued = false;
 export function bump(): void {
@@ -151,7 +155,11 @@ export function noteMeta(fm: string): NoteMeta | null {
 export function frontmatterText(path: string): string {
   // The doc's content string is kept in sync on every edit: no full-document toString() per call
   // (the status-bar pills ask on every cursor move).
-  const text = (app.docs.get(path)?.content ?? app.editor?.getContent(path) ?? '').slice(0, 64 * 1024);
+  return frontmatterIn(app.docs.get(path)?.content ?? app.editor?.getContent(path) ?? '');
+}
+/** The frontmatter block at the start of `full` ('' = none). */
+export function frontmatterIn(full: string): string {
+  const text = full.slice(0, 64 * 1024);
   if (!/^---[ \t]*\r?\n/.test(text)) return '';
   const m = /\n(?:---|\.\.\.)[ \t]*(?:\n|$)/.exec(text.slice(3));
   return m ? text.slice(0, 3 + m.index + m[0].length) : '';

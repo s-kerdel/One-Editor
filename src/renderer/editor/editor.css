@@ -268,6 +268,12 @@ html[data-theme='light'] {
 .se-editor .se-cb-copy.se-copied { color: var(--success); opacity: 1; }
 .se-editor .se-cb-copy .se-icon, .se-editor .se-cb-run .se-icon { width: 14px; height: 14px; }
 .se-editor.se-live .se-cb-indented { border-radius: 0; }
+/* CodeMirror draws the selection in a layer BEHIND the text; these opaque backgrounds cover it, so a selection
+   was invisible here. The browser's own selection (hidden by drawSelection) is shown again on them. */
+.se-editor.se-live .se-cb::selection, .se-editor.se-live .se-cb ::selection,
+.se-editor.se-live .se-callout::selection, .se-editor.se-live .se-callout ::selection,
+.se-editor.se-live .se-fm::selection, .se-editor.se-live .se-fm ::selection,
+.se-editor.se-live .se-code-chip::selection, .se-editor.se-live .se-code-chip ::selection { background-color: var(--selection) !important; }
 
 /* Images, math, tables, frontmatter */
 .se-editor .se-image { display: inline-block; max-width: 100%; vertical-align: bottom; }

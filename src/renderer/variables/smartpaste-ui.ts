@@ -1,4 +1,4 @@
-// Smart paste chip (lazy chunk, only with Settings → Editor → Smart paste on). After a paste the chip
+// Smart paste chip (lazy chunk, only with Settings → Editor → Smart paste on: the default). After a paste the chip
 // offers "Paste as…" options for a few seconds; the plain paste stays unless one is picked. Picking undoes
 // the paste and inserts the new text as ONE paste transaction, so a single Ctrl+Z restores the note.
 import './smartpaste.css';
@@ -16,9 +16,9 @@ export function dismissPasteChip(): void {
 
 export function showPasteChip(view: EditorView, range: { from: number; to: number }, text: string, o: { vscodeData: string | null; inCode: boolean }): void {
   dismissPasteChip();
-  let options = detectPaste(text, { vscodeData: o.vscodeData });
-  // Inside a code block nothing gets fenced again; only "replace the secret" makes sense there.
-  if (o.inCode) options = options.filter((x) => x.id === 'secret');
+  let options = detectPaste(text, { vscodeData: o.vscodeData, known: app.variables?.nameForValue(view.state.facet(docPath), text) });
+  // Inside a code block nothing gets fenced again; only a placeholder (known value, secret) makes sense there.
+  if (o.inCode) options = options.filter((x) => x.id === 'secret' || x.id === 'variable');
   if (!options.length) return;
   const docAfter = view.state.doc;
   const el = document.createElement('div');
@@ -31,12 +31,10 @@ export function showPasteChip(view: EditorView, range: { from: number; to: numbe
   label.textContent = 'Paste as…';
   el.appendChild(label);
   let timer: ReturnType<typeof setTimeout> | null = null;
+  // Esc closes the chip but is not taken: the same press still closes the find bar / leaves zen (the chip never
+  // has the focus, and with smart paste on by default it would eat the first Esc after most pastes).
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    }
+    if (e.key === 'Escape') close();
   };
   const close = () => {
     if (timer) clearTimeout(timer);

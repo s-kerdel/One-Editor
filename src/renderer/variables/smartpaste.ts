@@ -1,7 +1,8 @@
 // Smart paste (pure detectors + transforms; unit-tested). Given pasted text (and VS Code's clipboard
 // language, if any), offers "Paste as…" options: JSON → ```json, curl → formatted / as a {{template}},
 // stack traces → ```log (file:line links), CSV/TSV/Excel cells → table, SQL → formatted ```sql,
-// VS Code code → fenced with its language, secret-looking text → replace with {{variable}}.
+// VS Code code → fenced with its language, secret-looking text → replace with {{variable}}, a value that
+// variables.md already has → its {{placeholder}}.
 
 export interface TemplateValue {
   name: string;
@@ -10,7 +11,7 @@ export interface TemplateValue {
 }
 
 export interface PasteOption {
-  id: 'json' | 'curl' | 'curl-template' | 'log' | 'table' | 'sql' | 'code' | 'secret';
+  id: 'json' | 'curl' | 'curl-template' | 'log' | 'table' | 'sql' | 'code' | 'secret' | 'variable';
   label: string;
   /** Replacement text (sql: computed on pick, see transformSql). */
   text?: string;
@@ -19,7 +20,10 @@ export interface PasteOption {
   warn?: boolean;
 }
 
-const fence = (lang: string, body: string) => `\`\`\`${lang}\n${body.replace(/\s+$/, '')}\n\`\`\``;
+// Smart paste runs on every paste (on by default): above this size nothing is detected.
+const MAX_PASTE = 200_000;
+// trimEnd, not /\s+$/: that regex is quadratic on a long run of spaces that is not at the end.
+const fence = (lang: string, body: string) => `\`\`\`${lang}\n${body.trimEnd()}\n\`\`\``;
 
 // ---- JSON -----------------------------------------------------------------------------------------
 
@@ -186,7 +190,11 @@ export function splitDelimited(line: string, delim: string): string[] {
 
 /** Rows of a delimited block when every row has the same (≥ 2) number of cells; tab beats ; beats ,. */
 export function delimitedRows(text: string): string[][] | null {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+  let t = text.replace(/\r\n?/g, '\n');
+  let end = t.length;
+  while (end > 0 && t[end - 1] === '\n') end--; // a loop: /\n+$/ is quadratic on a long run of blank lines
+  t = t.slice(0, end);
+  const lines = t.split('\n');
   if (lines.length < 2 || lines.length > 5000 || lines.some((l) => !l.trim())) return null;
   for (const d of ['\t', ';', ',']) {
     if (!lines.every((l) => l.includes(d))) continue;
@@ -281,9 +289,11 @@ export function secretValue(text: string): string {
 
 // ---- all detectors -----------------------------------------------------------------------------------
 
-export function detectPaste(text: string, o: { vscodeData?: string | null } = {}): PasteOption[] {
+/** `known`: the placeholder name whose value is exactly the pasted text (app.variables.nameForValue). */
+export function detectPaste(text: string, o: { vscodeData?: string | null; known?: string | null } = {}): PasteOption[] {
   const out: PasteOption[] = [];
-  if (!text.trim() || /^\s*(```|~~~)/.test(text)) return out;
+  if (text.length > MAX_PASTE || !text.trim() || /^\s*(```|~~~)/.test(text)) return out;
+  if (o.known) out.push({ id: 'variable', label: `{{${o.known}}}`, text: `{{${o.known}}}` });
   const lang = vscodeLanguage(o.vscodeData);
   if (lang !== null && text.includes('\n')) out.push({ id: 'code', label: lang ? `Code block (${lang})` : 'Code block', text: fence(lang, text) });
   const json = asJson(text);

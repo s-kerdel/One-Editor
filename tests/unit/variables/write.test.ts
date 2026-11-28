@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSecretName, applyChange, formatYamlScalar, setValue } from '../../../src/renderer/variables/write';
+import { addSecretName, applyChange, formatYamlScalar, insertValues, mergeChanges, renameKeys, setValue } from '../../../src/renderer/variables/write';
 import { parseVariablesFile } from '../../../src/renderer/variables/parse';
 import { VARIABLES_MD } from './fixtures';
 
@@ -86,5 +86,52 @@ describe('write-back keeps comments and formatting', () => {
     expect(out).toContain('# keep');
     expect(parseVariablesFile('v.md', out).vars.get('tok')).toMatchObject({ secret: true });
     expect(applyChange('', addSecretName('', 'tok'))).toContain('secrets: [tok]');
+  });
+});
+
+describe('insertValues (paste scope: many new values, one parse)', () => {
+  const T = '```yaml\n# keep\ntargets:\n  web01:\n    ip: 10.0.0.8   # dmz\n```\n';
+  const e = (name: string, field: string, value: string) => ({ path: ['targets', name, field], value });
+
+  it('gives the same text as setValue one by one, as one change (a new field of the last target goes first)', () => {
+    const entries = [e('db01', 'ip', '10.0.0.9'), e('web01', 'host', 'web01.corp.local'), e('dc01', 'host', 'dc01.corp.local')];
+    let want = T;
+    for (const x of entries) want = set(want, x.path, x.value);
+    const out = applyChange(T, insertValues(T, entries));
+    expect(out).toBe('```yaml\n# keep\ntargets:\n  web01:\n    ip: 10.0.0.8   # dmz\n    host: web01.corp.local\n  db01:\n    ip: 10.0.0.9\n  dc01:\n    host: dc01.corp.local\n```\n');
+    expect(parseVariablesFile('v.md', out)).toEqual(parseVariablesFile('v.md', want));
+  });
+
+  it('null (the caller falls back to setValue) for a value that exists, a shared new parent, or no block', () => {
+    expect(insertValues(T, [e('web01', 'ip', '10.0.0.1')])).toBeNull();
+    expect(insertValues(T, [e('db01', 'ip', '10.0.0.9'), e('db01', 'host', 'db01.corp.local')])).toBeNull();
+    expect(insertValues('```yaml\nvars:\n  a: b\n```\n', [e('x', 'ip', '10.0.0.1'), e('y', 'ip', '10.0.0.2')])).toBeNull();
+    expect(insertValues('# no block\n', [e('x', 'ip', '10.0.0.1')])).toBeNull();
+    expect(insertValues(T, [])).toBeNull();
+  });
+});
+
+describe('renameKeys ("Rename variable…")', () => {
+  const SRC = '# Vars\n\n```yaml\nvars:\n  user: admin   # login\n  "port": 8080\ntargets:\n  DC01: { ip: 10.0.0.5, user: administrator }\n  web01:\n    user: www   # web\nsecrets: [user, DC01.user, other]\nenvs:\n  lab:\n    vars:\n      user: labadmin\n    targets:\n      dc01:\n        ip: 10.9.9.9\n    secrets:\n      - user\n```\n';
+  const ren = (r: Parameters<typeof renameKeys>[1]) => applyChange(SRC, mergeChanges(SRC, renameKeys(SRC, r)));
+
+  it('renames a variable in vars, target fields, secrets and every env; comments and layout stay', () => {
+    const out = ren({ name: ['user', 'login'] });
+    expect(out).toBe(SRC.replace('  user: admin', '  login: admin').replace('user: administrator', 'login: administrator').replace('    user: www', '    login: www').replace('[user, DC01.user, other]', '[login, DC01.login, other]').replace('      user: labadmin', '      login: labadmin').replace('      - user', '      - login'));
+    const f = parseVariablesFile('v.md', out);
+    expect(f.vars.get('login')!.secret).toBe(true);
+    expect(f.vars.has('user')).toBe(false);
+    expect(f.targets.get('web01')!.fields.has('login')).toBe(true);
+  });
+
+  it('renames a target (any case) at the top level and in envs, also in secrets: [TARGET.field]', () => {
+    const out = ren({ target: ['dc01', 'dc02'] });
+    expect(out).toBe(SRC.replace('  DC01: {', '  dc02: {').replace('DC01.user', 'dc02.user').replace('      dc01:', '      dc02:'));
+  });
+
+  it('keeps a quoted key quoted; nothing to rename = no change', () => {
+    expect(ren({ name: ['port', 'http_port'] })).toContain('  "http_port": 8080');
+    expect(renameKeys(SRC, { name: ['nope', 'x'] })).toEqual([]);
+    expect(mergeChanges(SRC, [])).toBeNull();
   });
 });

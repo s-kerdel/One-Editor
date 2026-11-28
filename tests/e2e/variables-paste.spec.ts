@@ -1,5 +1,7 @@
-// Smart paste (setting editor.smartPaste, default off): real clipboard → Ctrl+V → "Paste as…" chip.
-// One undo step either way; plain paste stays unless an option is picked.
+// Smart paste (setting editor.smartPaste, default on): real clipboard → Ctrl+V → "Paste as…" chip.
+// One undo step either way; plain paste stays unless an option is picked. Also: a known value is offered
+// as its {{placeholder}} (paste chip + right-click "Use {{…}}"), and a selection becomes a variable or a
+// target from the right-click menu ("Make variable…", "Add as target…").
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -15,9 +17,9 @@ async function setup(page: Page, ws: { root: string; open(p: Page): Promise<void
   fs.mkdirSync(path.join(ws.root, 'ops'), { recursive: true });
   fs.writeFileSync(path.join(ws.root, 'ops/paste.md'), 'Intro\n\n');
   await ws.open(page);
-  if (on) await page.evaluate(() => {
+  if (!on) await page.evaluate(() => {
     const app = (window as any).__secEdit;
-    app.settings.value = { ...app.settings.value, 'editor.smartPaste': true };
+    app.settings.value = { ...app.settings.value, 'editor.smartPaste': false };
   });
   await openNote(page, 'ops/paste.md', 'Intro');
   await page.locator('.cm-content').click();
@@ -31,17 +33,106 @@ async function paste(page: Page, text: string) {
 
 const chip = (page: Page) => page.getByTestId('paste-chip');
 
+/** Selects the first `needle` in the note and right-clicks it. */
+async function rightClick(page: Page, needle: string) {
+  const p = await page.evaluate((n) => {
+    const view = (window as any).__secEdit.editor.getView();
+    const at = (view.state.doc.toString() as string).indexOf(n);
+    view.dispatch({ selection: { anchor: at, head: at + n.length }, scrollIntoView: true });
+    view.focus();
+    const c = view.coordsAtPos(at + 1);
+    return { x: c.left + 1, y: (c.top + c.bottom) / 2 };
+  }, needle);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+}
+const menuItem = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name });
+const promptInput = (page: Page) => page.getByRole('alertdialog').locator('input');
+
 test.describe('smart paste', () => {
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   });
 
-  test('off by default: a paste is just a paste', async ({ page, ws }) => {
-    await setup(page, ws, false);
+  test('on by default; turned off, a paste is just a paste', async ({ page, ws }) => {
+    await setup(page, ws);
     await paste(page, '{"a":1}');
-    await expect.poll(() => content(page)).toBe('Intro\n\n{"a":1}');
+    await expect(chip(page).getByRole('button', { name: 'JSON block' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      const app = (window as any).__secEdit;
+      app.settings.value = { ...app.settings.value, 'editor.smartPaste': false };
+    });
+    await paste(page, '{"b":2}');
+    await expect.poll(() => content(page)).toBe('Intro\n\n{"a":1}{"b":2}');
     await page.waitForTimeout(300);
     await expect(chip(page)).toHaveCount(0);
+  });
+
+  test('a known value is offered as its placeholder: paste chip (also in a code block) and right-click "Use {{…}}"', async ({ page, ws }) => {
+    fs.writeFileSync(path.join(ws.root, 'variables.md'), '```yaml\nvars:\n  domain: corp.local\nsecrets: [db_pass]\ntargets:\n  dc01:\n    ip: 10.0.0.5\n```\n');
+    await setup(page, ws);
+    await expect(page.getByTestId('vars-target')).toBeVisible(); // the variables chunk is in
+    await paste(page, '10.0.0.5');
+    await chip(page).getByRole('button', { name: '{{dc01.ip}}' }).click();
+    await expect.poll(() => content(page)).toBe('Intro\n\n{{dc01.ip}}');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => content(page)).toBe('Intro\n\n');
+    // Inside a code block too (nothing else is offered there).
+    await paste(page, '```bash\nping\n```');
+    await cursorTo(page, { lineOf: 'ping' });
+    await page.keyboard.type(' ');
+    await paste(page, 'corp.local');
+    await chip(page).getByRole('button', { name: '{{domain}}' }).click();
+    await expect.poll(() => content(page)).toBe('Intro\n\n```bash\nping {{domain}}\n```');
+    // Right-click a known value: one item, no dialog.
+    await cursorTo(page, 'end');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('ssh admin@10.0.0.5');
+    await rightClick(page, '10.0.0.5');
+    await expect(menuItem(page, 'Make variable…')).toHaveCount(0);
+    await menuItem(page, 'Use {{dc01.ip}}').click();
+    await expect.poll(() => content(page)).toContain('ssh admin@{{dc01.ip}}');
+  });
+
+  test('right-click a selection: Make variable… / Add as target… write variables.md and leave {{name}} (one undo); a secret goes to the vault', async ({ page, ws }) => {
+    fs.writeFileSync(path.join(ws.root, 'variables.md'), '```yaml\n# shared\nvars:\n  domain: corp.local\n```\n');
+    await setup(page, ws);
+    await page.keyboard.type('login administrator at 10.0.0.77 with ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789');
+    const before = await content(page);
+
+    await rightClick(page, 'administrator');
+    await menuItem(page, 'Make variable…').click();
+    await expect(promptInput(page)).toBeFocused();
+    await promptInput(page).fill('user');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => content(page)).toContain('login {{user}} at 10.0.0.77');
+    await expect.poll(() => ws.read('variables.md')).toContain('# shared\nvars:\n  domain: corp.local\n  user: administrator\n');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => content(page)).toBe(before);
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => content(page)).toContain('login {{user}} at');
+
+    await rightClick(page, '10.0.0.77');
+    await menuItem(page, 'Add as target…').click();
+    await expect(promptInput(page)).toHaveValue('ip-10-0-0-77');
+    await promptInput(page).fill('web01');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => content(page)).toContain('at {{web01.ip}} with');
+    await expect.poll(() => ws.read('variables.md')).toContain('targets:\n  web01:\n    ip: 10.0.0.77\n');
+    await expect(page.getByTestId('vars-target')).toHaveText(/web01/);
+
+    // Secret-shaped: the suggested name, the value only in the vault.
+    await rightClick(page, 'ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789');
+    await expect(menuItem(page, 'Add as target…')).toHaveCount(1); // one word: could be a host name
+    await menuItem(page, 'Make variable…').click();
+    await expect(promptInput(page)).toHaveValue('github_token');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => content(page)).toContain('with {{github_token}}');
+    expect(await content(page)).not.toContain('ghp_');
+    await expect.poll(() => ws.read('variables.md')).toMatch(/secrets: \[github_token\]/);
+    expect(await ws.read('variables.md')).not.toContain('ghp_');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(page.locator('.cm-content .se-var[data-var="github_token"]')).toHaveText('••••');
   });
 
   test('JSON → ```json; one Ctrl+Z restores the note; Esc keeps the plain paste', async ({ page, ws }) => {
@@ -62,6 +153,15 @@ test.describe('smart paste', () => {
     await paste(page, '[3]');
     await expect(chip(page)).toBeVisible();
     await page.keyboard.type('x');
+    await expect(chip(page)).toHaveCount(0);
+    // Esc is not taken from the rest of the app: ONE press closes the chip and the find bar.
+    await paste(page, '[4]');
+    await expect(chip(page)).toBeVisible();
+    await page.keyboard.press('Control+f');
+    await expect(page.locator('.cm-search input[name=search]')).toBeFocused();
+    await expect(chip(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.cm-search')).toHaveCount(0);
     await expect(chip(page)).toHaveCount(0);
   });
 

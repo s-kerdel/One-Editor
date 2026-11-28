@@ -50,6 +50,8 @@ const stub: VariablesApi = {
   hasTargets: (p) => mod.peek()?.api.hasTargets(p) ?? false,
   prepare: (p) => loadVariables().then((m) => m.api.prepare(p)),
   saveValues: (p, v) => loadVariables().then((m) => m.api.saveValues(p, v)),
+  addTargets: (p, t) => loadVariables().then((m) => m.api.addTargets(p, t)),
+  nameForValue: (p, t) => mod.peek()?.api.nameForValue(p, t) ?? null,
 };
 app.variables ??= stub;
 
@@ -70,6 +72,20 @@ afterBootIdle(() => {
     void loadVariables().catch((err) => console.warn('[variables] failed to load', err));
   }
 });
+
+/** Right-click "Make variable…" / "Add as target…" / "Use {{name}}" on a selection (../editor/context-menu). */
+export const captureSelection = (view: EditorView, kind: 'var' | 'target' | 'use') => loadVariables().then((m) => m.capture(view, kind));
+/** Right-click "Rename variable…" on a chip or a {{name}} (../editor/context-menu). */
+export const renameVariable = (path: string, name: string) => loadVariables().then((m) => m.rename(path, name));
+/** The name of the {{placeholder}} around `pos`, or null. */
+export function placeholderAt(state: EditorState, pos: number): string | null {
+  const line = state.doc.lineAt(pos);
+  if (line.length > 5000) return null;
+  for (const m of line.text.matchAll(CHIP_RE)) if (line.from + m.index! <= pos && pos <= line.from + m.index! + m[0].length) return m[1];
+  return null;
+}
+/** Not in variables.md itself or a template: placeholders stay raw there. */
+export const canCapture = (path: string) => !provider?.skipChips(path);
 
 /** The note's frontmatter text (the provider parses + caches it; it can override variables.md). */
 export function frontmatterOf(state: EditorState): string {
@@ -269,9 +285,9 @@ const lintPlugin = ViewPlugin.fromClass(
   },
 );
 
-// ---- smart paste (Settings → Editor → Smart paste; the detectors + chip are a lazy chunk) ----
+// ---- smart paste (Settings → Editor → Smart paste, on by default; the detectors + chip are a lazy chunk) ----
 let lastPaste: { text: string; vscode: string | null; at: number } | null = null;
-const smartPasteOn = () => app.settings.value['editor.smartPaste'] === true;
+const smartPasteOn = () => app.settings.value['editor.smartPaste'] !== false; // on by default
 type PasteUi = typeof import('./smartpaste-ui');
 const pasteUi = lazy<PasteUi>(() => import('./smartpaste-ui'));
 
@@ -419,14 +435,18 @@ export function variableCompletion(ctx: CompletionContext): CompletionResult | n
   };
 }
 
-/** Code-block header extras (OS hint, multi-target button) for live.ts's header widget — only for
+/** Code-block header extras (OS hint, multi-target button, resolved preview line) for live.ts's header widget — only for
  *  blocks that use variables or pick a target, so unrelated code stays quiet. */
 export function codeHeaderVars(state: EditorState, info: string, from: number, to: number): CodeHeaderVars | null {
   const p = provider;
   if (!p || p.skipChips(state.facet(docPath))) return null;
-  if (!/\{target=/.test(info) && !/\{\{\s*[A-Za-z_]/.test(state.sliceDoc(from, Math.min(to, from + 20_000)))) return null;
+  const body = state.sliceDoc(from, Math.min(to, from + 20_000));
+  const used = /\{\{\s*[A-Za-z_]/;
+  if (!/\{target=/.test(info) && !used.test(body)) return null;
   try {
-    return p.codeHeader(state.facet(docPath), frontmatterOf(state), info);
+    // After the fence line: the first line that has a placeholder is shown resolved in the header.
+    const line = body.split('\n').slice(1).find((l) => used.test(l));
+    return p.codeHeader(state.facet(docPath), frontmatterOf(state), info, line?.trim());
   } catch {
     return null;
   }

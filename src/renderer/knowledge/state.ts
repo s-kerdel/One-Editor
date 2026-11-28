@@ -306,8 +306,9 @@ export async function openLink(target: string, fromPath: string, _opts?: { newTa
     const name = sanitizeNoteName(link.target);
     if (!name) return;
     // Obsidian-like: new notes land next to the note that links to them; a path-like target is
-    // taken from the workspace root.
-    const rel = name.includes('/') ? name : normalize(`${dirname(fromPath)}/${name}`);
+    // taken from the workspace root. So is a link in a scratch tab / a file outside the folder: its id
+    // (`::scratch:/…`) is not a folder, and must never reach the backend as a path.
+    const rel = name.includes('/') || notInFolder(fromPath) ? name : normalize(`${dirname(fromPath)}/${name}`);
     path = isMarkdown(rel) ? rel : `${rel}.md`;
     if (!(await createNote(path, `# ${stem(path)}\n\n`))) return;
     app.toast(`Created ${path}`, 'success', 2500);

@@ -105,7 +105,7 @@ grep -n "bookmarks" src/shared/api.ts src/backend/service.ts
 | 6 | tests | E2E: copy `tests/e2e/bookmarks.spec.ts`. Unit (DOM): copy `tests/unit/bookmarks/panel.test.tsx`. |
 
 **Rules**
-- `order`: Files 0, Search 10, Git 12, AI changes 14, Bookmarks 20, Outline 30, Backlinks 31, Tags 32.
+- `order`: Files 0, Search 10, Git 12, AI changes 14, Bookmarks 20, Targets 22, Outline 30, Backlinks 31, Tags 32.
 - The panel chunk must **not** statically import `src/renderer/app/Shelf.tsx`.
 - Keep the whole feature in **one** lazy chunk (re-export the store from the panel file).
 - Never draw the bar yourself: every bar uses `ui.menuPanels(...)`.

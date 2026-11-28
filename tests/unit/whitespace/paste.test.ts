@@ -105,6 +105,7 @@ describe('smart paste after a paste', () => {
   });
 
   it('no chip while the setting is off', async () => {
+    setup('n.md', 'note\n', { 'editor.smartPaste': false });
     await paste(CURL);
     expect(document.querySelector('[data-testid=paste-chip]')).toBeNull();
   });

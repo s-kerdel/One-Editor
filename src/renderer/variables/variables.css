@@ -33,6 +33,10 @@
   border-radius: var(--radius-pill); background: var(--warning-soft); color: var(--warning); font-size: 10.5px;
 }
 .se-cb-os .se-icon { width: 11px; height: 11px; }
+/* Resolved preview line: one muted line, cut with … before it reaches the code. */
+.se-editor .se-cb-header { max-width: calc(100% - 16px); }
+.se-cb-preview { flex: 0 1 auto; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); color: var(--text-faint); }
+.se-cb-os, .se-cb-lang, .se-cb-header button { flex: none; }
 
 /* Status bar pills. */
 .se-vars-pill { gap: 4px; }
@@ -91,3 +95,64 @@
 .se-vars-target-name { font-weight: 600; }
 .se-vars-target-detail { color: var(--text-muted); font-family: var(--font-mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .se-var-os { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--warning-soft); color: var(--warning); font-size: 10.5px; white-space: nowrap; }
+
+/* Paste scope dialog. */
+.se-vars-scope-text { height: auto; min-height: 150px; padding: 8px 10px; resize: vertical; font: 12.5px/1.5 var(--font-mono); white-space: pre; }
+.se-vars-scope-count { color: var(--text-muted); font-size: 12px; }
+.se-vars-scope code { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+
+/* Replace values with variables (dialog; rows reuse .se-vars-target-*). */
+.se-vars-retro-head { display: flex; align-items: center; gap: 12px; }
+.se-vars-retro-head .se-dialog-title { flex: 1; }
+.se-vars-retro-mode { display: flex; gap: 4px; }
+.se-vars-retro-value { font-family: var(--font-mono); font-size: 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-vars-retro-count { color: var(--text-muted); font-size: 11.5px; }
+.se-tg-retro { margin: 14px 6px 0; }
+
+/* Targets panel (sidebar). */
+.se-tg { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.se-tg-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px 12px; flex: none; }
+.se-tg-title { flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.se-tg-sub { display: flex; justify-content: space-between; padding: 14px 6px 4px; }
+.se-tg-list { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 24px; }
+.se-tg-row, .se-tg-var { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row-h); padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
+.se-tg-row, button.se-tg-var { cursor: pointer; }
+.se-tg-row:hover, button.se-tg-var:hover { background: var(--bg-hover); }
+.se-tg-row.active { background: var(--accent-soft); }
+.se-tg-dot { flex: none; width: 7px; height: 7px; border-radius: var(--radius-pill); }
+.se-tg-row.active .se-tg-dot { background: var(--accent); }
+.se-tg-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-tg-row .se-tg-name { font-weight: 600; }
+.se-tg-var .se-tg-name { font-family: var(--font-mono); font-size: 12px; }
+.se-tg-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-family: var(--font-mono); font-size: 11.5px; }
+.se-tg-empty { margin: 8px 4px; padding: 22px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--text-muted); }
+.se-tg-empty p { margin: 0; }
+.se-tg-hint { font-size: 12px; color: var(--text-faint); max-width: 230px; }
+/* Use counts, stale, missing. */
+.se-tg-count { flex: none; font-variant-numeric: tabular-nums; }
+.se-tg-missing .se-tg-name { color: var(--warning); }
+/* "used in N notes" / "unused" badge (target and variable rows). */
+.se-tg-count { padding: 0 6px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: 10.5px; white-space: nowrap; }
+.se-tg-count.is-unused { background: var(--bg-hover); color: var(--text-faint); }
+.se-tg-missing .se-tg-count { background: var(--warning-soft); color: var(--warning); }
+.se-tg-sub { align-items: center; }
+
+/* Variables map (dialog, inline SVG). */
+.se-vmap { width: min(790px, 94vw); }
+.se-vmap-envs { display: flex; flex-wrap: wrap; gap: 4px; }
+.se-vmap-scroll { max-height: min(440px, 56vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.se-vmap-scroll svg { display: block; font: 12px var(--font-ui); }
+.se-vmap-head { fill: var(--text-muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.se-vmap-edge { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+.se-vmap-edge.hot { stroke: var(--accent); stroke-width: 1.5; }
+.se-vmap-node { cursor: pointer; outline: 0; }
+.se-vmap-node rect { fill: var(--bg-elev); stroke: var(--border-strong); }
+.se-vmap-node text { fill: var(--text); }
+.se-vmap-node .se-vmap-n { fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.se-vmap-node.is-var text:first-of-type { font-family: var(--font-mono); font-size: 11.5px; }
+.se-vmap-node:hover rect, .se-vmap-node:focus-visible rect { fill: var(--bg-hover); stroke: var(--accent); }
+.se-vmap-node.active rect { fill: var(--accent-soft); stroke: var(--accent); }
+.se-vmap-node.is-more { cursor: default; }
+.se-vmap-node.is-more rect { stroke-dasharray: 3 3; }
+.se-vmap-node.is-more text { fill: var(--text-faint); }
+.se-vmap-hint { font-size: 11.5px; color: var(--text-faint); }

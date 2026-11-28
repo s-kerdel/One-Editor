@@ -1060,7 +1060,7 @@ Sign-in, an SSH passphrase, or "choose merge or rebase": the app **never guesses
 | **Appearance** | Theme | Dark |
 | | Accent colour | Blue |
 | | Sidebar style | Shelf |
-| | Sidebar menu (order, hidden panels) | Files · Search · Git · Bookmarks · Outline · Backlinks · Tags, all shown |
+| | Sidebar menu (order, hidden panels) | Files · Search · Git · Bookmarks · Targets · Outline · Backlinks · Tags, all shown |
 | | Folder colours / Folder colour | Per top-level folder / Grey |
 | | Corners | Rounded |
 | | Density | Comfortable |
@@ -1077,7 +1077,7 @@ Sign-in, an SSH passphrase, or "choose merge or rebase": the app **never guesses
 | | Line numbers in Markdown source & split mode | On |
 | | Word wrap | On |
 | | Spellcheck | Off |
-| | Smart paste | Off |
+| | Smart paste | On |
 | | Trim pasted text (notes / code files) | On / On |
 | | Trim on save (notes / code files) | Edited lines / Edited lines |
 | | Keep Markdown hard breaks | On |
@@ -1481,10 +1481,30 @@ Get-ADUser -Server {{WS01.ip}}
 
 ### Quick start
 
-1. Create **`variables.md`** in your project folder (palette → **"Variables: Open variables.md"** makes one).
-2. Put a **```yaml block** in it (example below). Text around it is fine.
-3. Pick an **environment** and a **target** in the status bar: **`env: lab ▾`** and **`⌖ DC01 ▾`**.
-4. In **live mode** every `{{…}}` shows its value as a **chip**. Copy / ▶ Run use the values.
+**Start with your targets. No YAML needed.**
+
+1. Click **Targets** (⌖) in the sidebar.
+2. Click **Paste scope**, paste your IPs / host names, press `Enter`. **`variables.md` is written for you.**
+3. Click a target row. The status bar shows **`⌖ dc01 ▾`**.
+4. Write `nmap {{ip}}` in a note. In **live mode** the chip shows `10.0.0.5`. Copy / ▶ Run use the value.
+5. **`Ctrl+Shift+E`** = switch target (or click the **⌖** pill).
+
+**Paste scope**: one target per line.
+
+| Line | Becomes |
+|---|---|
+| `10.0.0.9` | target **`ip-10-0-0-9`** with `ip` |
+| `web01.corp.local` | target **`web01`** with `host` |
+| `dc01 10.0.0.5` (or `10.0.0.5 dc01`) | target **`dc01`** with `ip` |
+| `10.0.0.0/24`, ranges, other text | **skipped**; the message says how many |
+
+- The first new target becomes the **active** one when none was.
+- **Nothing is overwritten.** A name that already has **another** value gets a number (`web01-2`); the same value is left out. The message says how many.
+- At most **500** targets per paste. The message says how many were left out.
+- Comments and the rest of `variables.md` stay as they are. No file yet: it is created in the folder root.
+- The **⌖ pill** is there even with no targets: click it → **Add targets from a list…**. Palette: "Variables: Paste scope…".
+- The panel also has **Open file** and lists every variable (target fields like `ip` too) with a **used in N notes** badge (see [Is it in use?](#is-it-in-use)). More fields (`user`, `os`…): edit the file (example below).
+- **Environments** (`env: lab ▾`) are optional: add `envs:` to the file.
 
 ### Example `variables.md`
 
@@ -1559,6 +1579,38 @@ vars:
 | Add a missing one | Click the yellow **`{{name}}?`** chip, pick where to save it |
 | See a secret | Hold **`Alt`** while hovering `••••` |
 | Show raw placeholders | Palette → **"Variables: Show values / Show placeholders"** |
+| **Turn a value into a variable** | Select it (one line) → **right-click** → **Make variable…** → name → `Enter` |
+| **Turn an IP / host into a target** | Select it → right-click → **Add as target…** → name → `Enter` |
+| Reuse a value you already have | Select it → right-click → **Use `{{dc01.ip}}`** |
+| **Rename a variable everywhere** | **Right-click** the chip (or a `{{name}}`) → **Rename variable…** → new name → `Enter` |
+
+**Right-click a selection** (notes only):
+
+```
+select "10.0.0.5"  →  Make variable…   →  {{name}}        (saved under vars:)
+                   →  Add as target…   →  {{web01.ip}}    (saved under targets:)
+value already in variables.md  →  Use {{dc01.ip}}         (nothing is written)
+```
+
+- **One `Ctrl+Z`** puts the text back. The entry in `variables.md` stays.
+- Looks like a **secret** (token, key, `password=…`)? **Make variable…** puts the value in the **vault**; the file only gets the name under `secrets:`.
+- A name that is taken by **another value** gets a number (`user2`). Nothing is overwritten.
+
+**Rename variable…** changes the name in **variables.md and in every note that uses it**.
+
+```
+right-click {{user}}  →  Rename variable…  →  login  →  Enter
+variables.md   user: admin        →  login: admin
+notes          {{user}}           →  {{login}}        (also {{ user }}, {{user:root}}, {{dc01.user}})
+```
+
+- Also from: palette → **"Variables: Rename variable…"**, or **right-click a row** in the Targets panel.
+- **Undo** = the **Undo** button in the message (notes + variables.md). Notes changed since are skipped.
+- **Name already taken?** Refused with a short message. Nothing is written.
+- **All or nothing:** more than 500 notes, or a note that cannot be read = refused. Nothing is changed.
+- A **secret** keeps its value: it moves to the new name in the vault.
+- On `{{dc01.ip}}`: type `address` = rename the field; type `dc02.ip` = rename the **target**.
+- **Not followed:** a bare `{{name}}` in a note that defines the name in its **own frontmatter**, and `target: dc01` / `{target=dc01}` written in notes. Change those by hand.
 
 - **Source mode** and split's left pane always show the raw `{{…}}`.
 - **Reading view** and **exports** show values. Secrets are **always** `••••` there.
@@ -1566,7 +1618,7 @@ vars:
 
 ### Environments and targets
 
-- **Status bar:** `env: lab ▾` and `⌖ DC01 ▾`. Click → search → pick. Remembered per folder.
+- **Status bar:** `env: lab ▾` and `⌖ DC01 ▾`. Click → search → pick. Remembered per folder. **`Ctrl+Shift+E`** opens the target list.
 - **Red pill = production.** Names matching `prod|production|live` (Settings → Variables & targets).
 - **⚠ OS hint** on a code block: `powershell` on a linux target, `bash` on a windows target.
 
@@ -1578,6 +1630,17 @@ vars:
 | **▶ Run in terminal** | Same, typed into the terminal — **you press Enter** |
 | **⌖ Copy / Run for targets…** | Tick targets → one command per target (`# --- DC01 ---` between them), or **one terminal tab per target** (pre-filled, never run) |
 | Something missing | A small form asks for it. Remembered for this folder. Tick **Save to variables.md** to keep it there |
+
+**See what will run before you copy.** The top of a code block shows its first `{{…}}` line **with the values** (live mode):
+
+```
+bash   → nmap -sV 10.0.0.5          [⌖] [▶] [Copy]
+```
+
+- **Switch target** → the line changes with it.
+- **Secrets stay `••••`** there. Only Copy / Run use the real value.
+- Too long? It ends in `…`. Hover it for the full line.
+- Only for blocks that use `{{…}}`, and only when something has a value.
 
 ### Secrets
 
@@ -1592,6 +1655,40 @@ vars:
 - **A `vault:<key>` secret is shared between folders.** The first time **another** folder uses one, One asks: *"This folder wants to use the secret … Allow?"* Say **Allow** only for a folder you trust. Asked once per folder. Plain `vault` secrets belong to their folder and are never asked about.
 - **Browser mode keeps secrets in memory** on purpose: they never reach the server or a file. Linux without a keyring does the same.
 
+### Convert existing notes
+
+**Old notes full of real IPs and host names? One command turns them into `{{variables}}`.**
+
+1. Palette → **Variables: Replace values with variables…** (or **Targets** panel → **Replace values in notes…**).
+2. Pick **This note** or **Folder**.
+3. Untick what should stay. Click **Replace N**.
+
+```
+Replace values with variables          [This note | Folder]
+[x] 10.0.0.5        ×7   → {{dc01.ip}}
+[x] corp.local      ×3   → {{domain}} · new
+[x] ghp_••••        ×1   → {{github_token}} (vault)
+[ ] 1.2.3.4         ×1   → … · looks like a version
+                                   [Cancel] [Replace 11]
+```
+
+| It finds | It becomes |
+|---|---|
+| IP address, host name (`dc01.corp.local`) | a **target**: `{{dc01.host}}`, `{{ip-10-0-0-9.ip}}` |
+| Domain (`corp.local`), URL, email | `{{domain}}`, `{{url}}`, `{{email}}` |
+| The user after `-u`, `--user`, `-l`, or in `user@host` | `{{user}}` |
+| Token, key, `password: …` | a **secret**: the value goes to the **vault**, never into variables.md |
+
+- **A value you already have keeps its name** (`10.0.0.5` → `{{dc01.ip}}`). A new one is added to variables.md first. A second URL becomes `{{url2}}`.
+- **Unticked = untouched.** Four numbers that look like a version (`1.2.3.4`) start unticked.
+- **Undo, this note:** one `Ctrl+Z`. **Undo, folder:** the **Undo** button in the message. Notes changed since are skipped.
+- Undo brings the notes back. The new variables stay in variables.md (the Targets panel shows them as **unused**).
+- **Never touched:** variables.md, the templates folder, existing `{{…}}`, a note's frontmatter.
+- **Folder** = the notes that use the same variables.md as the open note (first 500 notes).
+- Folder mode replaces a ticked value **where it was found** (never inside a `{{…}}`). Check the list before you click.
+- **Secrets start unticked in browser mode** (and on a desktop without secure storage): the vault is memory only there, the value would be lost on reload.
+- A secret shows as `••••` (a known prefix like `ghp_` stays visible).
+
 ### Problems
 
 | Problem | Fix |
@@ -1599,12 +1696,55 @@ vars:
 | Chip shows `{{name}}?` | Not defined: click it to add it, or check the name |
 | Red squiggle in variables.md | YAML error — hover it. Until it is fixed, **the last good version is used** |
 | Wrong value | Hover the chip: it says where the value came from |
+| **Which names are not defined anywhere?** | **Targets** panel → **MISSING**. Click a row → type the value → `Enter` |
+| **Is a variable in use? Which are not?** | See [Is it in use?](#is-it-in-use) below |
+
+### Is it in use?
+
+**Sidebar → Targets (⌖). Every row has a badge: `used in 3 notes` or `unused`.**
+
+```
+TARGETS
+● dc01   10.0.0.5 · windows   [used in 5 notes]   ← click = make it the active target
+VARIABLES                                 [Map]
+  ip     10.0.0.5             [used in 5 notes]   ← click = search for {{ip}}
+  user   administrator        [used in 12 notes]  ← right-click = rename
+  old_host   10.0.0.1         [unused]
+MISSING
+  {{domain}}                  [used in 3 notes]   ← click = add it
+```
+
+- **Variables** = everything you can write as `{{name}}`: top-level `vars`, the environment's, and the targets' fields.
+- A **target** counts the notes that name it (`{{dc01.ip}}`) or use one of its fields (`{{ip}}`).
+- It counts while the panel is open, and again after you save a note.
+- **`99+`** = more than 99. A **`+`** (`12+`) = very many notes use variables; the count is "at least". Nothing is called unused then.
+- `{{port:8080}}` has a default, so it is **never** missing.
+- Counts are for the notes that use **this** `variables.md` (the one of the open note).
+
+**Map** (button next to VARIABLES, or palette → **"Variables: Show map"**): one picture of the file.
+
+```
+TARGETS            VARIABLES          NOTES
+[dc01     5] ────── [ip      5] ────── [recon    2]
+[web01    1] ──┐    [os      –]    ┌── [exploit  1]
+               └─── [host    1] ───┘   [+4 more]
+```
+
+| Click | Does |
+|---|---|
+| a **target** | makes it the active target |
+| a **variable** | opens its value to edit |
+| a **note** | opens it |
+| an **environment** (buttons on top, if you have `envs:`) | switches to it |
+
+- The number = how many notes use it. For a note: how many variables it uses. `–` = unused.
+- Hover a box to light up its lines. The 12 notes with the most variables are shown; the rest is `+N more`.
 
 ## 11. Smart paste
 
-**Off by default.** Turn on: Settings → Editor → **Smart paste**.
+**On by default.** Turn off: Settings → Editor → **Smart paste**.
 
-After a paste of **recognized** content (the table below) a small **"Paste as…"** chip appears for a few seconds. Ordinary prose, a paste in a code file, or a paste inside a code block get **no chip** — there is nothing to offer. Ignore it and **your paste stays as it is**. `Esc` or typing hides it. One `Ctrl+Z` undoes either way.
+After a paste of **recognized** content (the table below) a small **"Paste as…"** chip appears for a few seconds. Ordinary prose and a paste in a code file get **no chip** — there is nothing to offer. Inside a code block only a `{{placeholder}}` is offered (a known value, a secret). Ignore it and **your paste stays as it is**. `Esc` or typing hides it (`Esc` still does its normal job too, like closing the find bar). One `Ctrl+Z` undoes either way.
 
 | You paste | Offered |
 |---|---|
@@ -1615,6 +1755,7 @@ After a paste of **recognized** content (the table below) a small **"Paste as…
 | **SQL** | Formatted ```` ```sql ```` |
 | **Code from VS Code** | Fenced block in its language |
 | **Something that looks like a secret** | ⚠ **Replace with `{{variable}}`** — the value goes to the vault, not the note |
+| **A value that is in `variables.md`** (`10.0.0.5`) | Its placeholder: **`{{dc01.ip}}`** |
 
 ## 12. Troubleshooting
 

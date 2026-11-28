@@ -127,6 +127,15 @@ test.describe('variables', () => {
     // OS hint on the PowerShell block (linux target), not on the bash one.
     await expect(page.locator('.se-cb-os')).toHaveCount(1);
     await expect(page.locator('.se-cb-os')).toContainText('powershell on a ubuntu target');
+    // Code header: the first {{…}} line as it would run; it follows the target.
+    const preview = page.locator('.se-cb-header .se-cb-preview');
+    await expect(preview).toHaveText(['→ ssh root@10.0.0.30 -p 8080', '→ Get-ADUser -Server 10.0.0.21 -Domain corp.local']);
+    await target.click();
+    await page.getByRole('option', { name: /DC01/ }).click();
+    await expect(preview.first()).toHaveText('→ ssh administrator@10.0.0.10 -p 8080');
+    await target.click();
+    await page.getByRole('option', { name: /Linux-WS/ }).click();
+    await expect(preview.first()).toHaveText('→ ssh root@10.0.0.30 -p 8080');
     await page.screenshot({ path: path.join(SHOTS, 'live-dark.png') });
     await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
     await page.screenshot({ path: path.join(SHOTS, 'live-light.png') });
@@ -298,6 +307,7 @@ test.describe('variables', () => {
     await blur(page);
     await expect(chip(page, 'db_pass').first()).toHaveText('🔒 db_pass');
     await expect(chip(page, 'db_pass').first()).toHaveClass(/se-var-secret-missing/);
+    await expect(page.locator('.se-cb-header .se-cb-preview')).toHaveText('→ mysql -p•••• -h corp.local');
     await page.locator('.se-cb-header .se-cb-copy').first().click();
     const form = page.getByTestId('vars-form');
     await expect(form.locator('input[name="db_pass"]')).toHaveAttribute('type', 'password');
@@ -305,6 +315,7 @@ test.describe('variables', () => {
     await form.locator('button[type="submit"]').click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('mysql -pHunter2! -h corp.local');
     await expect(chip(page, 'db_pass').first()).toHaveText('••••');
+    await expect(page.locator('.se-cb-header .se-cb-preview')).toHaveText('→ mysql -p•••• -h corp.local'); // set: still masked
     // Alt + hover reveals.
     await chip(page, 'db_pass').first().hover();
     await page.keyboard.down('Alt');

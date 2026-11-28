@@ -95,5 +95,12 @@ describe('smart paste detectors', () => {
     expect(detectPaste('Just a sentence.')).toEqual([]);
     expect(detectPaste('```js\nx\n```')).toEqual([]);
     expect(detectPaste('   ')).toEqual([]);
+    // Above 200 KB nothing is detected (smart paste runs on every paste).
+    expect(detectPaste(`[${'1,'.repeat(100_001)}1]`)).toEqual([]);
+    // Long runs of blanks: trimmed with a loop, not a quadratic /\s+$/ or /\n+$/.
+    const t0 = Date.now();
+    expect(delimitedRows(`a,b${'\n'.repeat(150_000)}c`)).toBeNull();
+    expect(detectPaste(`{"a":"${' '.repeat(150_000)}x"}`).map((x) => x.id)).toEqual(['json']);
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 });

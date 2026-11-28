@@ -19,7 +19,7 @@ import { parseWikiLink } from '@shared/wikilinks';
 import { addIcons } from '../app/icons';
 import { codeAt } from './widgets';
 import { isRunnableFence } from '../terminal/run';
-import { codeAction, fenceInfoAt } from '../variables/cm';
+import { canCapture, captureSelection, codeAction, fenceInfoAt, placeholderAt, renameVariable } from '../variables/cm';
 import { trimWhitespaceCommand } from '../whitespace/cm';
 import { compareMenuItems } from '../git/compare-menu';
 import { findUsagesAt, goToDefinitionAt } from './gotodef';
@@ -200,6 +200,27 @@ export function buildEditorMenu(view: EditorView, opts: { markdown: boolean; tar
       const short = first.length > 28 ? `${first.slice(0, 27)}…` : first;
       items.push({ label: `Search “${short}” in files`, icon: 'search', run: () => app.openSearch?.(first) });
     }
+  }
+
+  // {{variables}}: one single-line selection becomes a placeholder (the lazy variables chunk does the work).
+  const one = opts.markdown && !ro && state.selection.ranges.length === 1 ? state.sliceDoc(state.selection.main.from, state.selection.main.to).trim() : '';
+  if (one && one.length <= 200 && !/[\n{}]/.test(one) && canCapture(state.facet(docPath))) {
+    sep();
+    const known = app.variables?.nameForValue(state.facet(docPath), one);
+    if (known) items.push({ label: `Use {{${known}}}`, icon: 'braces', run: () => void captureSelection(view, 'use') });
+    else {
+      items.push({ label: 'Make variable…', icon: 'braces', run: () => void captureSelection(view, 'var') });
+      // Only what can be an IP or a host name.
+      if (/^[A-Za-z0-9_.-]+$/.test(one)) items.push({ label: 'Add as target…', icon: 'crosshair', run: () => void captureSelection(view, 'target') });
+    }
+  }
+
+  // On a chip or inside a {{name}}: rename it in variables.md and in every note that uses it.
+  const chip = opts.target?.closest<HTMLElement>('.se-var')?.dataset.var;
+  const placeholder = opts.markdown && !ro && canCapture(state.facet(docPath)) ? (chip ?? placeholderAt(state, head)) : null;
+  if (placeholder) {
+    sep();
+    items.push({ label: 'Rename variable…', icon: 'braces', run: () => void renameVariable(state.facet(docPath), placeholder) });
   }
 
   // Markdown: formatting applies to a selection; with just a caret, offer blocks to insert instead.
