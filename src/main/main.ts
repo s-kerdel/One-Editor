@@ -58,6 +58,18 @@ function program(kind: HeadlessKind): string {
   return serverProgram(kind, { packaged: app.isPackaged, resourcesPath: process.resourcesPath, mainDir: __dirname });
 }
 const isTest = !!process.env.SEC_EDIT_TEST;
+
+// Linux: the sync keyring probe can block the main thread (no/locked Secret Service, e.g. VNC) and freeze the whole
+// window. Probe async instead; "unavailable" until it answers. Other platforms / tests stay sync.
+let keyringProbe: boolean | null = null;
+function keyringAvailable(): boolean {
+  if (process.platform !== 'linux' || isTest) return safeStorage.isEncryptionAvailable();
+  if (keyringProbe === null) {
+    keyringProbe = false;
+    safeStorage.isAsyncEncryptionAvailable().then((ok) => (keyringProbe = ok), () => {});
+  }
+  return keyringProbe;
+}
 const logTimings = isTest || !!process.env.SEC_EDIT_TIMINGS;
 const appLaunch = !debugRefused && !headless; // the app itself, with windows
 if (appLaunch && process.env.SEC_EDIT_USER_DATA) app.setPath('userData', process.env.SEC_EDIT_USER_DATA);
@@ -479,7 +491,7 @@ function main() {
           : { buttons: [q.kind === 'create' ? 'Create' : 'Regenerate', 'Cancel'], title: q.kind === 'create' ? 'New access token?' : 'Regenerate the token?', message: `${q.kind === 'create' ? 'Create' : 'Regenerate'} an access token for “${q.name}”?`, detail: `Its setup (with the token) is copied to the clipboard: paste it into that app's MCP configuration.${q.kind === 'regenerate' ? ' The old token stops working at once.' : ''}` },
       ),
     // Raw tokens for "Copy setup" again later: the OS keyring (safeStorage), never vault.json.
-    tokenCrypto: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
+    tokenCrypto: { available: keyringAvailable,encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
     writeClipboard: (text) => clipboard.writeText(text),
     readClipboard: () => clipboard.readText(),
     confirmCopy: (q) =>
@@ -830,7 +842,7 @@ function main() {
   const vault = new VaultService(
     path.join(userData, 'vault.json'),
     {
-      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      isAvailable: keyringAvailable,
       encrypt: (s) => safeStorage.encryptString(s),
       decrypt: (b) => safeStorage.decryptString(b),
       backend: () => (process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : 'os'),
