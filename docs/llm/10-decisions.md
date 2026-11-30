@@ -60,6 +60,7 @@ Look up a commit: `git show --stat <hash>` (read-only). Versions are the release
 | 2026-11-27 (audit M1 / M2) | **No folder- or client-supplied pattern becomes a RegExp** (linear scanners only). | Exponential backtracking froze main and the MCP server. | Rebuild them as regexes "for speed". |
 | 2026-11-28 (audit M10) | **RunAsNode off.** Servers run as `utilityProcess` / `--mcp-stdio` / `--serve`; old command lines map onto them. | Same-user processes could run code as One (macOS: its TCC grants and Keychain). Cost measured: +~70 ms MCP start, similar private memory (USS 88 vs 93 MB), PSS +56 MB, 5 processes. User approved as hardening. | Re-enable RunAsNode, or run a script named on the command line. |
 | 2026-11-28 (audit M4, main side) | **After an in-place folder switch the old page is refused until it reloads** (`staleRealm`); main reloads it after 1.5 s if it did not. | A taken-over page could skip the renderer's reload. | Keep serving the old realm. |
+| 2026-11-30 | **macOS: `keyringAvailable()` answers `true` without calling `safeStorage.isEncryptionAvailable()`.** An encrypt that throws becomes `ENOTSUP` (vault) or show-once (MCP token). | On macOS the availability probe reads the Keychain, so every user got the "One Safe Storage" prompt at launch (MCP status after 3 s). Now it only appears when a secret or token is first encrypted / decrypted. | Probe availability again at startup or on every status call. |
 
 ## 4. Git
 

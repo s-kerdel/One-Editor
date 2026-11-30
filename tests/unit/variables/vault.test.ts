@@ -45,6 +45,13 @@ describe('vault service', () => {
     await expect(off.set('k', 'v')).rejects.toMatchObject({ code: 'ENOTSUP' });
   });
 
+  it('an encrypt that throws (Keychain access denied) reads as unavailable and stores nothing', async () => {
+    const file = path.join(dir, 'denied.json');
+    const v = new VaultService(file, { ...fake(), encrypt: () => { throw new Error('denied'); } });
+    await expect(v.set('k', 'v')).rejects.toMatchObject({ code: 'ENOTSUP' });
+    expect(await v.has(['k'])).toEqual([]);
+  });
+
   it('survives a corrupt file', async () => {
     const file = path.join(dir, 'd.json');
     await fsp.writeFile(file, '{"entries": {"ok": "AAAA", "bad\\u0001": 5}');

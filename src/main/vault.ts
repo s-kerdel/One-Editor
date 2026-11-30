@@ -199,7 +199,14 @@ export class VaultService {
         if (!isNew) for (const list of Object.values(d.grants ?? {})) if (list.includes(key)) list.splice(list.indexOf(key), 1);
       }
     }
-    d.entries[key] = this.crypto.encrypt(value).toString('base64');
+    let enc: string;
+    try {
+      enc = this.crypto.encrypt(value).toString('base64');
+    } catch {
+      // macOS: the Keychain access was denied (availability is no longer probed up front).
+      throw new VaultError('ENOTSUP', 'Secure storage is not available on this system');
+    }
+    d.entries[key] = enc;
     await this.save();
   }
 

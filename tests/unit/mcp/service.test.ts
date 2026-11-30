@@ -390,6 +390,13 @@ describe('access tokens (main)', () => {
     expect(fs.existsSync(path.join(t.configDir, 'mcp-tokens.json')) ? fs.readFileSync(path.join(t.configDir, 'mcp-tokens.json'), 'utf8') : '').not.toContain('one_');
   });
 
+  it('keyring that refuses to encrypt (access denied): the token is still made and copied once', async () => {
+    const t = setup({ tokenCrypto: { available: () => true, encrypt: () => { throw new Error('denied'); }, decrypt: () => '' } });
+    const st = await t.svc.setEnabled(true);
+    expect(st.tokens[0].copyable).toBe(false);
+    expect(rawIn(t.clip[0])).toBeTruthy();
+  });
+
   it('"last used" comes from the activity log (the server records the token id)', async () => {
     const t = setup();
     const id = (await t.svc.setEnabled(true)).tokens[0].id;

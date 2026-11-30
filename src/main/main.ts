@@ -63,6 +63,9 @@ const isTest = !!process.env.SEC_EDIT_TEST;
 // window. Probe async instead; "unavailable" until it answers. Other platforms / tests stay sync.
 let keyringProbe: boolean | null = null;
 function keyringAvailable(): boolean {
+  // macOS: isEncryptionAvailable() reads the Keychain ("One Safe Storage" prompt). Answer true without asking, so the
+  // prompt only appears at the first real encrypt / decrypt (a secret saved or read, an MCP token made or copied).
+  if (process.platform === 'darwin') return true;
   if (process.platform !== 'linux' || isTest) return safeStorage.isEncryptionAvailable();
   if (keyringProbe === null) {
     keyringProbe = false;

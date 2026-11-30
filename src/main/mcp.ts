@@ -401,8 +401,12 @@ export class McpService {
   private async mint(cfg: McpConfig, name: string, client: ClientId, id = this.deps.randomId()): Promise<McpConfig> {
     const raw = generateToken();
     const store = await this.readStore();
-    if (this.keyring) store[id] = this.deps.tokenCrypto!.encrypt(raw).toString('base64');
-    else delete store[id];
+    delete store[id];
+    if (this.keyring) {
+      try {
+        store[id] = this.deps.tokenCrypto!.encrypt(raw).toString('base64');
+      } catch {} // keyring access denied: the token is shown once, like without a keyring
+    }
     const rec = { id, name, sha256: hashToken(raw), hint: tokenHint(raw), created: this.deps.now?.() ?? Date.now() };
     const tokens = [...(cfg.tokens ?? []).filter((t) => t.id !== id), rec];
     this.copy(raw, client); // before anything is stored: a token nobody could copy is not made

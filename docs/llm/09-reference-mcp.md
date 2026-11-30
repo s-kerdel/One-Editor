@@ -76,7 +76,7 @@ grep -n "keyword" docs/llm/09-reference*.md
 ## Access tokens
 
 - **Access tokens** (`src/mcp/tokens.ts`, parsing in `shared/mcp.ts`; transport-neutral, a future HTTPS transport takes them as bearer tokens): `one_` + 43 base64url (256 random bits), one per client, named.
-- At rest mcp.json keeps only `{ id, name, sha256, hint (4 chars), created, lastUsed }`; main also keeps the raw token encrypted with `safeStorage` (`mcp-tokens.json`, never `vault.json`, no `vault:*` key; no keyring → show-once).
+- At rest mcp.json keeps only `{ id, name, sha256, hint (4 chars), created, lastUsed }`; main also keeps the raw token encrypted with `safeStorage` (`mcp-tokens.json`, never `vault.json`, no `vault:*` key; no keyring, or macOS Keychain access denied → show-once; macOS never probes the Keychain up front, the prompt comes at the first real encrypt / decrypt).
 - **The raw token never reaches the page.**
   - `mcp:copySetup` / create / regenerate / turning on make main write the finished snippet to the clipboard and answer "copied".
   - Copying again asks first: "Copy setup with the access token?".
