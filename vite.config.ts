@@ -27,9 +27,12 @@ function pdfjsAssets(): Plugin {
 }
 
 /** index.html's CSP runs scripts from app://sec-edit/assets/ only (the server rewrites it for its origin);
- *  the dev server serves /src, /@vite, … from its own origin. */
+ *  the dev server serves /src, /@vite, … from its own origin. Under `npm run dev:app` Electron shows that page
+ *  but still serves the search index and workspace files (/__index/, /__ws/) from app://sec-edit: the fetch
+ *  directives whose 'self' is that origin in a build name it here. frame-src stays 'none', as in the build. */
 function devCsp(): Plugin {
-  return { name: 'sec-edit-dev-csp', apply: 'serve', transformIndexHtml: (html) => html.replace(/app:\/\/sec-edit\/assets\/ app:\/\/sec-edit\/theme-boot\.js/, "'self'") };
+  const scripts = /app:\/\/sec-edit\/assets\/ app:\/\/sec-edit\/theme-boot\.js/;
+  return { name: 'sec-edit-dev-csp', apply: 'serve', transformIndexHtml: (html) => html.replace(scripts, "'self'").replace(/\b(img|font|connect|media)-src 'self'/g, '$& app://sec-edit') };
 }
 
 /** The entry chunk and its static imports run before any `import()` can, so listing them in an import's

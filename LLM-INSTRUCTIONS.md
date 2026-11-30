@@ -56,6 +56,7 @@ One renderer, two backends: Electron main (IPC) and a local HTTP server (browser
 | "Which process owns X?" | `01-architecture-map.md` | - |
 | A test fails | `05-testing-and-verify.md` ("Failing test -> debug steps") | - |
 | Build fails / app will not start / read logs | `06-setup-and-debugging.md` | - |
+| User says "develop with hot reload" / "hot-reload" / wants to see edits live | `06-setup-and-debugging.md` ("Desktop with hot reload") | `npm run dev:app -- <folder>` |
 | Unknown word in the code | `07-glossary-and-conventions.md` | - |
 | See a real change, file by file | `08-worked-examples.md` | - |
 | Remove / refactor / "simplify" something | `10-decisions.md` + `04-rules-and-pitfalls.md` (Load-bearing) | - |
@@ -86,6 +87,7 @@ npx vitest run tests/unit/<area>/<file>.test.ts    # ONE unit test file (~0.7 s)
 npm run test:e2e:file -- tests/e2e/<file>.spec.ts  # ONE E2E file; reuses the build while src/ is unchanged (~2-6 s)
 npm run trace:summary -- .tmp/e2e-file/<spec name>/results   # a failed browser E2E as text
 npm run build                                      # only when asked for a build
+npm run dev:app -- <folder>                        # ONLY when the user asks to develop with hot reload (see routing table): opens a real window; run it in the background, stop it when done
 ```
 
 Typecheck takes ~1.6 s. Fastest command per change + the failing-test checklist: `docs/llm/05-testing-and-verify.md` (FAST LOOP).

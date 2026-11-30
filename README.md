@@ -250,6 +250,7 @@ see [Find in files](docs/USER-GUIDE.md#find-in-files) and [Quick open prefixes](
 |---|---|
 | `npm run build` | Renderer (Vite) + Electron/server entries (esbuild) |
 | `npm run electron -- <folder>` | Desktop app from the build |
+| `npm run dev:app -- <folder>` | Desktop app with hot reload: edits to the renderer reload the window, edits to main/preload restart the app. Own profile (`.tmp/dev/userData`), so an installed One keeps running. Run `npm run build` once first; see `docs/llm/06-setup-and-debugging.md` for the limits (PDF viewer, no state kept) |
 | `npm run serve -- <folder ...> --open` | Browser mode (only these folders and folders inside them) |
 | `npm run package:win` / `package:linux` / `package:mac` | Ready-to-run build + zip in `release/` |
 | `npm run typecheck` | `tsc --noEmit` |

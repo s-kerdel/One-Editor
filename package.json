@@ -6,6 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
+    "dev:app": "node scripts/dev.mjs",
     "build": "vite build && node scripts/build-node.mjs",
     "build:node": "node scripts/build-node.mjs",
     "start": "npm run build && electron .",

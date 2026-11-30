@@ -90,6 +90,20 @@ DISPLAY=:99 SEC_EDIT_USER_DATA=$PWD/.tmp/run/userData npm run electron -- --disa
 - For real behaviour use an Electron E2E test instead (`05-testing-and-verify.md`).
 - **Windowless servers** (what the packaged launchers run, `src/main/launch-mode.ts`): `npm run electron -- --ozone-platform=headless --serve <folder>` or `... --mcp-stdio`. No display needed.
 
+### Desktop with hot reload (`npm run dev:app`)
+
+```bash
+npm run dev:app -- <folder>     # scripts/dev.mjs. Run `npm run build` once before the first use (main still reads dist/renderer/)
+```
+
+- **What it is:** Vite dev server (`http://127.0.0.1:5173`, fixed port) + `scripts/build-node.mjs --watch` + Electron loading the dev server (`VITE_DEV_SERVER_URL`, unpackaged only). It opens a real window: for a person at a display.
+- **Renderer save:** plain full-page reload. **No state is kept.**
+- **Main / preload save:** `dist/main/*.cjs` is rewritten and Electron restarts (the old one ends first: single-instance lock).
+- **Separate profile:** `.tmp/dev/userData` (`SEC_EDIT_USER_DATA`). An installed One keeps running next to it; real settings stay untouched.
+- **Ends** on Ctrl+C or when the app quits (macOS: Cmd+Q; a closed window leaves the app in the Dock).
+- **Differs from a build:** the page's origin is the dev server, not `app://sec-edit`. `devCsp()` in `vite.config.ts` lets the dev HTML load images, media, fonts and `fetch` from `app://sec-edit` (`/__ws/`, `/__index/`). The PDF viewer may degrade: the pdf.js assets plugin is build-only and its `fetch` of `/__ws/` is cross-origin here. Check such features in a build.
+- **Afterwards:** `dist/` holds **unminified** watch output. Run `npm run build` before packaging or tests.
+
 ### Never
 
 - Never run a Windows `.exe` from WSL. Never touch `/mnt/c`.
