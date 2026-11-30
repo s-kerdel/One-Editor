@@ -92,6 +92,7 @@ The tree's foot says **"N selected"**. The **focused row** (where the arrows go 
 | **Stage changes** / **Unstage** | In a git folder: the files among them that can be. |
 
 - **One-item actions are hidden** while several rows are selected: rename, new note / folder here, duplicate, reveal, export, diff. `F2` renames the focused row only.
+- **Search in folder:** right-click a folder → **Search in folder** opens the Search panel with `path:<folder>/ ` filled in and the caret after it: type your words. The filter matches the folder's path anywhere in a file's path, so a folder named `work` also matches `homework/` (see [Search](#4-search)). Edit or delete the filter to widen it.
 - **Rows that disappear leave the selection**: deleted, moved, filtered out, or inside a folder you fold. Files changing on disk keep it.
 - Right-clicking a row **outside** the selection selects just that row.
 

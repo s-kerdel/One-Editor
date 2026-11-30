@@ -25,7 +25,7 @@ export const loadSearch = () => impl.load();
 export const startIndexing = () => impl.load().then((m) => m.searchClient.start());
 
 /** Open the search panel with `q` and run it immediately. */
-export function openSearch(q: string, opts: { replace?: boolean; regex?: boolean; wholeWord?: boolean } = {}) {
+export function openSearch(q: string, opts: { replace?: boolean; regex?: boolean; wholeWord?: boolean; caretEnd?: boolean } = {}) {
   return withModule(impl, (m) => m.openSearch(q, opts));
 }
 

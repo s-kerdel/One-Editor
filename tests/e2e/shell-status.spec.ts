@@ -61,3 +61,15 @@ test('right-click a folder → Open as project; empty tree area → Open parent 
   await expect(page.getByTestId('workspace-name')).toHaveText('workspace');
   await expect(page.locator('.se-tree-row[data-path="code"]')).toBeVisible();
 });
+
+test('right-click a folder → Search in folder: search panel opens with path: set, caret after it', async ({ page, ws }) => {
+  await ws.open(page);
+  await page.locator('.se-tree-row[data-path="code"]').click({ button: 'right' });
+  await page.locator('.se-menu-item', { hasText: 'Search in folder' }).click();
+  const input = page.getByLabel('Search query');
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('path:code/ ');
+  await expect(input).toBeFocused();
+  await page.keyboard.type('class'); // appended, not replacing the filter
+  await expect(input).toHaveValue('path:code/ class');
+});

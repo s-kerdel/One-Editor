@@ -12,7 +12,7 @@ import { searchClient } from './client';
 import { HighlightRanges } from './highlight';
 import { IconChevron, IconClose, IconCollapse, IconRefresh, IconReplace, fileIcon } from './icons';
 import { replaceInFiles, undoReplace, type UndoEntry } from './replaceFiles';
-import { collapsed, focusTick, getHistory, matchCase, pushHistory, query, replaceText, response, searching, selected, showReplace, useRegex, wholeWord } from './state';
+import { collapsed, focusCaretEnd, focusTick, getHistory, matchCase, pushHistory, query, replaceText, response, searching, selected, showReplace, useRegex, wholeWord } from './state';
 
 const DEBOUNCE_MS = 90;
 const RENDER_STEP = 400;
@@ -323,7 +323,9 @@ export function SearchPanel() {
     const active = document.activeElement as HTMLElement | null;
     if (active && active !== el && active.matches('input, textarea') && el.closest('.se-search')?.contains(active)) return;
     el.focus();
-    el.select();
+    if (focusCaretEnd.peek()) el.setSelectionRange(el.value.length, el.value.length);
+    else el.select();
+    focusCaretEnd.value = false;
   }, [focusTick.value]);
   useEffect(() => {
     list.current?.querySelector('.se-sr-row.selected')?.scrollIntoView({ block: 'nearest' });

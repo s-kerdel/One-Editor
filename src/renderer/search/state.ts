@@ -16,6 +16,8 @@ export const collapsed = signal<Set<string>>(new Set());
 export const selected = signal(-1);
 /** Bumped to ask the panel input to focus/select. */
 export const focusTick = signal(0);
+/** With the next focus: caret after the query (a prefilled filter to continue) instead of selecting it. */
+export const focusCaretEnd = signal(false);
 
 export { getRecentFiles, renameRecentFile, touchRecentFile } from './recent';
 
