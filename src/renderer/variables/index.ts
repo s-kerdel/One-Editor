@@ -25,7 +25,7 @@ import type { VarDef } from './parse';
 // One chunk for the whole feature: the sidebar panel's stub (./slot) takes it from here.
 export { TargetsPanel } from './Panel';
 import { panelEdit } from './Panel';
-import { openMap } from './Map';
+import { openMap } from './MapDialog';
 
 const short = (s: string, n = 60) => {
   const one = s.replace(/\n/g, ' ⏎ ');

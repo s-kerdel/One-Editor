@@ -95,7 +95,7 @@ Find a rule there with: `grep -n "keyword" docs/llm/09-reference*.md`.
 | Platform | Remember |
 |---|---|
 | **Windows** (primary target) | CRLF files (content is LF in memory, EOL restored on save). Case-insensitive FS. Drive letters. `\\wsl.localhost` roots are case-sensitive. |
-| **macOS** | Cmd + backtick is the OS's (the terminal also answers to Ctrl + backtick). Ctrl chords in the terminal belong to the shell. No Reload accelerator in the menu. The app keeps running with no window (Dock). |
+| **macOS** | **Case-insensitive FS by default: never two files in one folder whose names differ only by case (`map.ts` + `Map.tsx` broke the vite build: `./Map` resolved to the wrong one; Linux and git accept both, so only a Mac or Windows build shows it). Match import case exactly.** Cmd + backtick is the OS's (the terminal also answers to Ctrl + backtick). Ctrl chords in the terminal belong to the shell. No Reload accelerator in the menu. The app keeps running with no window (Dock). |
 | **WSL (this dev machine)** | No sudo. No Windows executables via interop. Never touch `/mnt/c`. Electron tests need Xvfb (`~/.local/xvfb/start-xvfb.sh :99`). |
 | **Browser mode** | State is per origin (per port). No terminal, no PDF export, no vault on disk. |
 
