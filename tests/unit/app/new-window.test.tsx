@@ -13,7 +13,7 @@ import { autosaveTimers, persistSession, restoreSession } from '../../../src/ren
 import { getCommand } from '../../../src/renderer/app/commands';
 import { installShell } from '../../../src/renderer/app/shell';
 import { Welcome } from '../../../src/renderer/app/Welcome';
-import { ContextMenuHost, openWorkspaceMenu } from '../../../src/renderer/app/Popups';
+import { ContextMenuHost, DialogHost, openWorkspaceMenu, rowMenu } from '../../../src/renderer/app/Popups';
 import * as ui from '../../../src/renderer/app/ui';
 import { appKeyWinsInTerminal } from '../../../src/renderer/terminal/keys';
 import type { BackendApi } from '../../../src/shared/api';
@@ -192,6 +192,75 @@ describe('folder switcher: plain switches this window, Shift (click or Enter) op
     act(() => render(null, host));
     host.remove();
     anchor.remove();
+  });
+});
+
+describe('“Open parent folder as project” asks where it opens', () => {
+  const menuEntry = (host: HTMLElement, label: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>('.se-menu-item')].find((b) => b.querySelector('.se-menu-label')?.textContent === label)!;
+
+  const setup = (backend: Record<string, unknown>) => {
+    setBackend({ kind: 'electron', os: 'linux', ...backend });
+    app.workspace.value = { root: '/home/u/notes/sub', name: 'sub' } as any;
+    const host = document.body.appendChild(document.createElement('div'));
+    act(() => render(<><ContextMenuHost /><DialogHost /></>, host));
+    act(() => void (ui.contextMenu.value = { x: 0, y: 0, items: rowMenu(null) }));
+    return host;
+  };
+  const dialogButton = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('.se-dialog-buttons .se-btn')].find((b) => b.textContent === label)!;
+
+  afterEach(() => {
+    ui.contextMenu.value = null;
+    ui.dialog.value = null;
+    document.body.innerHTML = '';
+  });
+
+  it('plain click: the question, and "Open in a new window" asks main in \'new\' mode', async () => {
+    const openFolderWindow = vi.fn(async () => 'new' as const);
+    const host = setup({ openFolderWindow });
+    act(() => void menuEntry(host, 'Open parent folder as project').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(ui.dialog.value).not.toBeNull());
+    expect(ui.dialog.value?.buttons.map((b) => b.label)).toEqual(['Cancel', 'Replace this window', 'Open in a new window']);
+    expect(openFolderWindow).not.toHaveBeenCalled();
+    act(() => void dialogButton('Open in a new window').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(openFolderWindow).toHaveBeenCalledWith('/home/u/notes', 'new'));
+    act(() => render(null, host));
+  });
+
+  it('"Replace this window" switches this one', async () => {
+    const openFolderWindow = vi.fn(async () => 'here' as const);
+    const host = setup({ openFolderWindow });
+    act(() => void menuEntry(host, 'Open parent folder as project').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(ui.dialog.value).not.toBeNull());
+    act(() => void dialogButton('Replace this window').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(openFolderWindow).toHaveBeenCalledWith('/home/u/notes', 'here'));
+    act(() => render(null, host));
+  });
+
+  it('Cancel or Esc leaves this window alone', async () => {
+    const openFolderWindow = vi.fn(async () => 'here' as const);
+    const host = setup({ openFolderWindow });
+    act(() => void menuEntry(host, 'Open parent folder as project').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(ui.dialog.value).not.toBeNull());
+    act(() => void dialogButton('Cancel').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(ui.dialog.value).toBeNull());
+    await vi.waitFor(() => expect(openFolderWindow).not.toHaveBeenCalled());
+    act(() => render(null, host));
+  });
+
+  it('Shift skips the question and opens a new window; browser mode never asks', async () => {
+    const openFolderWindow = vi.fn(async () => 'new' as const);
+    const host = setup({ openFolderWindow });
+    act(() => void menuEntry(host, 'Open parent folder as project').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })));
+    await vi.waitFor(() => expect(openFolderWindow).toHaveBeenCalledWith('/home/u/notes', 'new'));
+    expect(ui.dialog.value).toBeNull();
+    act(() => render(null, host));
+
+    const web = setup({}); // no openFolderWindow: nothing to ask about
+    act(() => void menuEntry(web, 'Open parent folder as project').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(ui.dialog.value).toBeNull());
+    act(() => render(null, web));
   });
 });
 

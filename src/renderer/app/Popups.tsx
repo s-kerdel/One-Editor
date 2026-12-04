@@ -415,6 +415,25 @@ function parentOfRoot(): string | null {
   return parent;
 }
 
+/**
+ * "Open parent folder as project": the folder above is usually just a container the user stepped into, so
+ * plain clicking asks where it opens instead of replacing this window. Shift still skips the question.
+ * Without main's window support (browser mode, older main) there is no choice to offer: switch in place.
+ */
+async function openParentAsProject(o?: { shift?: boolean }) {
+  const up = parentOfRoot();
+  if (!up) return;
+  if (!app.backend.openFolderWindow || o?.shift) return openAsProject(up, o);
+  const r = await ui.ask({
+    title: `Open ${basename(up)} as project?`,
+    message: `The folder above “${app.workspace.value?.name ?? ''}”.`,
+    cancelValue: 'cancel',
+    buttons: [{ label: 'Cancel', value: 'cancel' }, { label: 'Replace this window', value: 'here' }, { label: 'Open in a new window', value: 'new', kind: 'primary' }],
+  });
+  if (r.value === 'cancel') return;
+  return openAsProject(up, { shift: r.value === 'new' });
+}
+
 /** "Bookmark" / "Remove bookmark" (the Bookmarks panel): all of them bookmarked → remove, else add the rest. */
 function bookmarkItem(paths: string[]): ui.MenuItem {
   const add = paths.filter((p) => !bm?.isBookmarked(p)).length;
@@ -484,7 +503,7 @@ export function rowMenu(node: TreeNode | null, sel: string[] = []): ui.MenuItem[
   } else {
     items.push({ separator: true }, { label: 'Collapse all', icon: 'collapse', run: collapseAll }, { label: 'Refresh', icon: 'refresh', run: () => refreshTree() });
     const up = parentOfRoot();
-    if (up) items.push({ separator: true }, { label: 'Open parent folder as project', icon: 'arrowUp', title: shiftHint(), run: (o) => openAsProject(up, o) });
+    if (up) items.push({ separator: true }, { label: 'Open parent folder as project', icon: 'arrowUp', title: shiftHint(), run: (o) => openParentAsProject(o) });
   }
   return items;
 }

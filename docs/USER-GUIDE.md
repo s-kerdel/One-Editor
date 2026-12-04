@@ -224,6 +224,7 @@ Both: `Ctrl+Shift+B` hides / shows the sidebar. In Shelf, the sidebar button at 
 | **Open a folder** from outside (Explorer, Finder, command line) | Already open in a window → **that window comes to the front**. Else → a new window |
 | **Open a folder in One** (the folder switcher, Open folder…, a recent folder, Open as project, a drop) | **This window switches** to it (unsaved changes are saved or asked about first). The window reloads for the new folder |
 | Same, with **`Shift`** (`Shift`+click, `Shift`+`Enter` in a menu, a drop with `Shift` held) | A **new window**. An empty window (start screen) still opens it here. The menus' tooltip says so |
+| **Open parent folder as project** (right-click the empty part of the file tree) | Asks first: **Cancel** · **Replace this window** · **Open in a new window**. `Shift`+click skips the question and opens a new window |
 | **Open a file** from outside | A tab in the window whose folder holds it. Else a tab in the window you used last (as a file from outside the folder). No window yet → a new window with a recent folder that holds the file, else the file's own folder |
 
 - **A folder is never open twice.** Whatever you click (with or without `Shift`), One brings the window that has it to the front instead.
