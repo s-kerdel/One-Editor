@@ -223,6 +223,20 @@ test('quick open: fuzzy files, #headings, file:line and "Found in content"', asy
   await expect.poll(() => editorState(page)).toMatchObject({ path: 'README.md', line: 7 });
 });
 
+test('panel "git" toggle: git-ignored file hidden, found when toggled off', async ({ page, ws }) => {
+  await ws.write('.gitignore', 'secret-notes.md\n');
+  await ws.write('secret-notes.md', 'zzzquuxz hidden content\n');
+  await ws.open(page);
+  const input = await openSearchPanel(page);
+  const gitBtn = page.getByLabel('Skip git-ignored files');
+  await expect(gitBtn).toHaveAttribute('aria-pressed', 'true'); // the setting defaults to on
+  await input.fill('zzzquuxz');
+  await expect(page.locator('.se-search-summary')).toContainText('No results');
+  await gitBtn.click(); // include git-ignored files: the index rebuilds and the search re-runs
+  await expect(gitBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(resultRow(page, 'secret-notes.md')).toHaveCount(1, { timeout: 15_000 });
+});
+
 test('openSearch API (tag search) + screenshots of panel and palette', async ({ page, ws }) => {
   await ws.open(page);
   await page.evaluate(() => (window as any).__secEdit.openSearch('tag:idea'));

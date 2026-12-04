@@ -584,6 +584,7 @@ Narrow it down only when you need to:
 - **Case is smart:** all lowercase ignores case; a capital letter makes it exact.
 - **Typos:** when nothing matches, close matches are shown and marked `≈`.
 - **Chips under the box** show how your query was understood.
+- **`git` button** in the box: skip git-ignored files on/off (the same switch as Settings → Search; the index rebuilds).
 
 | Keys | Does |
 |---|---|

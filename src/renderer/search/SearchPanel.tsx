@@ -3,6 +3,7 @@
 import { effect, signal, untracked } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { app } from '../app/app';
+import { flushSettings, updateSettings } from '../app/settings';
 import { sidebarWidth } from '../app/ui';
 import { basename, dirname } from '@shared/paths';
 import { describeQuery, highlightPattern, parseQuery } from '../../search/query';
@@ -504,6 +505,20 @@ export function SearchPanel() {
               </button>
               <button class={`se-toggle${useRegex.value ? ' on' : ''}`} title="Use regular expression (Alt+R)" aria-label="Use regular expression" aria-pressed={useRegex.value} onClick={() => (useRegex.value = !useRegex.value)}>
                 .*
+              </button>
+              {/* Flips the global setting (Settings → Search); the index rebuild bumps searchClient.version, which re-runs this search. */}
+              <button
+                class={`se-toggle${app.settings.value['search.respectGitignore'] !== false ? ' on' : ''}`}
+                title="Skip git-ignored files (same as Settings → Search)"
+                aria-label="Skip git-ignored files"
+                aria-pressed={app.settings.value['search.respectGitignore'] !== false}
+                onClick={() => {
+                  updateSettings({ 'search.respectGitignore': app.settings.value['search.respectGitignore'] === false });
+                  // Rebuild once the backend has the new value (same as the settings overlay does).
+                  void flushSettings().then(() => app.events.emit('index:stale'));
+                }}
+              >
+                git
               </button>
             </span>
           </div>
