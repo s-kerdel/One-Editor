@@ -36,7 +36,7 @@ const buildEnv = {
 };
 run(node, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { SEC_EDIT_RENDERER_OUT: path.join(out, 'dist/renderer'), ...buildEnv });
 // Electron main/preload + the browser-mode server (run by the packaged exe: "Start web server").
-run(node, [path.join(root, 'scripts/build-node.mjs'), '--outdir', path.join(out, 'dist')]);
+run(node, [path.join(root, 'scripts/build-node.mjs'), '--outdir', path.join(out, 'dist')], { SEC_EDIT_BUILD_COMMIT: buildEnv.VITE_SEC_EDIT_COMMIT });
 fs.writeFileSync(
   path.join(out, 'package.json'),
   JSON.stringify(

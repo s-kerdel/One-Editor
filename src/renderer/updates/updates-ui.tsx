@@ -1,5 +1,6 @@
 // "Security updates" UI (lazy chunk, desktop only — loaded after the idle Popups chunk, nothing at startup
 // but the status-bar slot): the shield, the findings dialog, the Settings panel and two palette commands.
+// Besides security findings it shows a newer One on GitHub (new release tag = shield, new commits = listed).
 // The check itself runs in main (src/main/update-check.ts); this side asks over `secEditBridge.updates`
 // and shows what main reports. The setting = automatic checks: while it is off nothing is asked on its own;
 // "Check now" always works (the user clicked). The shield shows the last check's problems either way.
@@ -11,9 +12,9 @@ import '../app/icon-pack'; // refresh
 import { registerCommands, runCommand } from '../app/commands';
 import { flushSettings } from '../app/settings';
 import { BRAND } from '@shared/brand';
-import { NO_STATUS, alerting, type Finding, type UpdateReply, type UpdateStatus } from '@shared/update-check';
+import { GITHUB_REPO, NO_STATUS, alerting, type Finding, type UpdateReply, type UpdateStatus } from '@shared/update-check';
 import { updatesShield } from './slot';
-import { SEVERITY_LABEL, Summary, when } from './summary';
+import { SEVERITY_LABEL, Summary, isApp, shieldText, when } from './summary';
 import '../app/overlays.css'; // dialog base
 import './updates.css';
 
@@ -39,7 +40,7 @@ async function call(p: Promise<unknown> | undefined): Promise<UpdateStatus> {
 
 export const status = signal<UpdateStatus>(NO_STATUS);
 const enabled = () => app.settings.value['updates.check'] === true;
-const KEYWORDS = ['security', 'update', 'electron', 'chromium', 'vulnerability', 'cve', 'patch', 'outdated', 'osv'];
+const KEYWORDS = ['security', 'update', 'check for updates', 'new version', 'newer version', 'latest version', 'upgrade', 'release', 'github', 'electron', 'chromium', 'vulnerability', 'cve', 'patch', 'outdated', 'osv'];
 
 /** Asks main for a check: `manual` = "Check now" (any time), else automatic (setting on, main applies the
  *  weekly rule). Automatic ones stay quiet whatever happens; the result lands in `status`. */
@@ -92,8 +93,8 @@ export function install() {
   // In the status-bar corner only with findings: an empty corner draws no │.
   effect(() => void (updatesShield.value = alerting(status.value.findings).length ? Shield : null));
   registerCommands([
-    { id: 'updates.show', title: 'Security updates: Show findings', keywords: KEYWORDS, run: openFindings },
-    { id: 'updates.check', title: 'Security updates: Check now', keywords: KEYWORDS, run: () => void check(true).then(openFindings) },
+    { id: 'updates.show', title: 'Security updates: Show findings and new releases', keywords: KEYWORDS, run: openFindings },
+    { id: 'updates.check', title: 'Security updates: Check for updates now', keywords: KEYWORDS, run: () => void check(true).then(openFindings) },
   ]);
   (globalThis as { __secEditUpdates?: unknown }).__secEditUpdates = { status: () => status.value }; // E2E
 }
@@ -117,7 +118,14 @@ function CheckNow({ primary = false }: { primary?: boolean }) {
   );
 }
 
-const KIND_LABEL: Record<Finding['kind'], string> = { vuln: 'Known vulnerability', 'electron-patch': 'Newer patch', 'electron-eol': 'End of support', 'electron-major': 'Newer major' };
+const KIND_LABEL: Record<Finding['kind'], string> = {
+  vuln: 'Known vulnerability',
+  'electron-patch': 'Newer patch',
+  'electron-eol': 'End of support',
+  'electron-major': 'Newer major',
+  'app-update': 'New release',
+  'app-commits': 'New commits',
+};
 
 /** Opens a link of a row / the summary in the OS browser (only URLs main built or fixed source pages). */
 const openLink = (url: string) => void app.backend.openExternal(url).catch((err) => app.toast(`Could not open the link: ${(err as Error).message}`, 'error'));
@@ -128,16 +136,16 @@ function Row({ f }: { f: Finding }) {
     <li class="se-upd-row" data-level={f.level} data-kind={f.kind} data-testid="updates-row">
       <span class="se-upd-dot" aria-hidden="true" />
       <div class="se-upd-what">
-        <span data-testid="updates-pkg">{f.pkg}</span>
+        <span data-testid="updates-pkg">{isApp(f) ? BRAND : f.pkg}</span>
         <span class="se-upd-ver" data-testid="updates-version">
-          {f.version}
+          {f.kind === 'app-commits' ? `this build: ${f.version.slice(0, 7)}` : f.version}
           {f.fixed ? ` → ${f.fixed}` : f.kind === 'vuln' ? ' → no fixed version listed' : ''}
         </span>
         <span class="se-upd-sev">{f.kind === 'vuln' ? `${KIND_LABEL.vuln} · ${SEVERITY_LABEL[f.severity ?? 'UNKNOWN']}` : KIND_LABEL[f.kind]}</span>
       </div>
       <button class="se-btn small" data-testid="updates-link" title={f.url} onClick={open}>
         <Icon name="openExternal" size={13} />
-        Details
+        {isApp(f) ? 'On GitHub' : 'Details'}
       </button>
       <p class="se-upd-sum">{f.summary}</p>
     </li>
@@ -172,6 +180,8 @@ function FindingsDialog() {
   const alerts = alerting(s.findings);
   const level = alerts.some((f) => f.level === 'high') ? 'high' : alerts.length ? 'warn' : 'none';
   const libs = s.findings.some((f) => f.kind === 'vuln' && f.pkg !== 'electron');
+  const secure = alerts.some((f) => !isApp(f));
+  const release = alerts.some((f) => f.kind === 'app-update');
   return (
     <div class="se-overlay se-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
@@ -202,9 +212,14 @@ function FindingsDialog() {
             ))}
           </ul>
         )}
-        {alerts.length > 0 && (
+        {secure && (
           <p class="se-upd-note" data-testid="updates-todo">
             <strong>What to do:</strong> rebuild {BRAND} with updated Electron / libraries (for example, ask Claude: “update Electron and release”). Findings disappear on their own once a build ships fixed versions.
+          </p>
+        )}
+        {release && (
+          <p class="se-upd-note" data-testid="updates-todo-release">
+            <strong>A newer {BRAND} is out:</strong> click <strong>On GitHub</strong> to open the release, then download and install it. The row goes away once you run the new version.
           </p>
         )}
         {libs && <p class="se-upd-note">A library finding may not affect {BRAND}: it depends on how the library is used. Check the link.</p>}
@@ -235,8 +250,8 @@ function Shield() {
       class="se-status-item se-status-btn se-upd-shield"
       data-testid="updates-shield"
       data-level={high ? 'high' : 'warn'}
-      title={`${alerts.length} security finding${alerts.length === 1 ? '' : 's'} for this build. Click for details`}
-      aria-label={`${alerts.length} security findings`}
+      title={`${shieldText(alerts)}. Click for details`}
+      aria-label={shieldText(alerts)}
       onClick={openFindings}
     >
       <Icon name="shield" size={12} />
@@ -270,7 +285,7 @@ export function SettingsPanel() {
         s.lastChecked && !s.checking && <p class="se-upd-note">Check now to see what is checked, line by line.</p>
       )}
       <p class="se-upd-note" data-testid="updates-privacy">
-        <strong>What is sent:</strong> a check asks endoflife.date for the public list of Electron releases (nothing about you or this app is sent), and sends api.osv.dev the names and versions of the libraries this build of {BRAND} ships. Both see your IP address, as any website does. Nothing else: no ids, no file or folder names, no cookies. <strong>When:</strong> whenever you click Check now; with the switch below on, also once after launch if the last check is a week old.
+        <strong>What is sent:</strong> a check asks endoflife.date for the public list of Electron releases and api.github.com for the public list of {BRAND}’s release tags and newest commits ({GITHUB_REPO}); neither gets anything about you or this app. It sends api.osv.dev the names and versions of the libraries this build of {BRAND} ships. All three see your IP address, as any website does. Nothing else: no ids, no file or folder names, no cookies. <strong>When:</strong> whenever you click Check now; with the switch below on, also once after launch if the last check is a week old.
       </p>
     </div>
   );

@@ -3,26 +3,40 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CHECK_INTERVAL_MS,
+  COMMITS_LISTED,
+  COMMITS_PAGE,
+  GITHUB_COMMITS_PATH,
+  GITHUB_PAGE,
+  GITHUB_REPO,
+  GITHUB_TAGS_PATH,
   MAX_DETAILS,
   MAX_SUMMARY_PACKAGES,
+  TAGS_LISTED,
   UPDATE_CHECK_CHANNELS as CH,
   UPDATE_ENDPOINTS,
   UPDATE_HOSTS,
   alerting,
+  commitsBehind,
   compareVersions,
   cvss3Score,
   daysUntil,
   electronFindings,
   electronSummary,
   fixedVersion,
+  githubFindingsOf,
+  githubSummary,
   isAllowedUpdateUrl,
   isCheckDue,
+  isTagVersion,
   isVulnId,
+  newestReleaseTag,
   osvHits,
   osvQueries,
   packageChecks,
+  parseCommit,
   parseStatus,
   parseSummary,
+  releaseUrl,
   sameBuild,
   severityOf,
   sortFindings,
@@ -30,13 +44,14 @@ import {
   vulnFinding,
   type CheckSummary,
   type Finding,
+  type GithubSummary,
   type ShippedDeps,
   type UpdateStatus,
 } from '../../../src/shared/update-check';
 import { UpdateCheckService, parseShipped, readCapped, registerUpdateCheckIpc, type FetchInit, type UpdateCheckDeps } from '../../../src/main/update-check';
 import { updateCheckBridge } from '../../../src/main/update-check-bridge';
 // @ts-expect-error plain .mjs build script
-import { shippedDeps } from '../../../scripts/shipped-deps.mjs';
+import { buildCommit, shippedDeps, writeShippedDeps } from '../../../scripts/shipped-deps.mjs';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-20T12:00:00Z');
@@ -68,15 +83,38 @@ const GHSA = {
   ],
 };
 
-const DEPS: ShippedDeps = { electron: '45.4.1', packages: [{ name: 'dompurify', version: '3.4.18' }, { name: 'markdown-it', version: '15.0.3' }, { name: '@codemirror/view', version: '6.43.15' }] };
+/** A full commit id from one number: always 40 lowercase hex digits, distinct in its first seven. */
+const sha = (n: number) => String(n).padStart(2, '0').repeat(20);
+const BUILD = sha(10).slice(0, 7);
+const LETTERS = 'abcdef'.repeat(7).slice(0, 40);
+const APP = '0.6.0';
+const DEPS: ShippedDeps = {
+  electron: '45.4.1',
+  packages: [{ name: 'dompurify', version: '3.4.18' }, { name: 'markdown-it', version: '15.0.3' }, { name: '@codemirror/view', version: '6.43.15' }],
+  app: APP,
+  commit: BUILD,
+};
 
 describe('host allowlist', () => {
-  it('is exactly the two hosts, https, default port', () => {
-    expect([...UPDATE_HOSTS].sort()).toEqual(['api.osv.dev', 'endoflife.date']);
+  it('is exactly the three hosts, https, default port', () => {
+    expect([...UPDATE_HOSTS].sort()).toEqual(['api.github.com', 'api.osv.dev', 'endoflife.date']);
     expect(Object.values(UPDATE_ENDPOINTS).every((u) => isAllowedUpdateUrl(`${u}/x`))).toBe(true);
     expect(isAllowedUpdateUrl('https://endoflife.date/api/v1/products/electron/')).toBe(true);
     expect(isAllowedUpdateUrl('https://api.osv.dev/v1/querybatch')).toBe(true);
+    expect(isAllowedUpdateUrl(UPDATE_ENDPOINTS.github + GITHUB_TAGS_PATH)).toBe(true);
+    expect(isAllowedUpdateUrl(UPDATE_ENDPOINTS.github + GITHUB_COMMITS_PATH)).toBe(true);
     for (const bad of [
+      // GitHub look-alikes: another scheme, host, subdomain, port, user info, case trick
+      'http://api.github.com/repos/s-kerdel/One-Editor/tags',
+      'https://github.com/s-kerdel/One-Editor/tags',
+      'https://api.github.com.evil.test/repos/s-kerdel/One-Editor/tags',
+      'https://evil.test/?u=api.github.com',
+      'https://uploads.github.com/x',
+      'https://raw.githubusercontent.com/s-kerdel/One-Editor/main/package.json',
+      'https://api.github.com:8443/repos/s-kerdel/One-Editor/tags',
+      'https://user:pw@api.github.com/repos/s-kerdel/One-Editor/tags',
+      'https://api.github.com@evil.test/',
+      'https://API.GITHUB.COM.evil.test/',
       'http://api.osv.dev/v1/querybatch',
       'https://osv.dev/v1/querybatch',
       'https://api.osv.dev.evil.example/v1/querybatch',
@@ -241,8 +279,16 @@ describe('cache', () => {
   it('findings go away when the build ships another version', () => {
     const el = electronFindings(eol({ latest45: '45.4.3' }), '45.4.1', NOW);
     expect(stillShipped([finding, ...el], DEPS)).toHaveLength(1 + el.length);
-    expect(stillShipped([finding, ...el], { electron: '45.4.3', packages: [{ name: 'dompurify', version: '3.4.19' }] })).toEqual([]);
-    expect(stillShipped([finding, ...el], { electron: '45.4.1', packages: [] })).toEqual(el);
+    expect(stillShipped([finding, ...el], { ...DEPS, electron: '45.4.3', packages: [{ name: 'dompurify', version: '3.4.19' }] })).toEqual([]);
+    expect(stillShipped([finding, ...el], { ...DEPS, electron: '45.4.1', packages: [] })).toEqual(el);
+  });
+  it('rows about One go when the build is another One: a new version drops the release row, another commit the commits row', () => {
+    const [rel, com] = githubFindingsOf({ version: APP, latest: '0.6.1', commit: BUILD, behind: 2 });
+    expect(stillShipped([rel, com], DEPS)).toEqual([rel, com]);
+    expect(stillShipped([rel, com], { ...DEPS, app: '0.6.1' })).toEqual([com]);
+    expect(stillShipped([rel, com], { ...DEPS, commit: sha(11).slice(0, 7) })).toEqual([rel]);
+    expect(stillShipped([rel, com], { ...DEPS, commit: null })).toEqual([rel]); // a dev build claims nothing about commits
+    expect(stillShipped([rel, com], { ...DEPS, app: '' })).toEqual([com]);
   });
   it('a damaged or doctored file gives a clean status', () => {
     expect(parseStatus(null)).toEqual({ lastChecked: null, lastError: null, lastAttempt: null, checking: false, findings: [], summary: null });
@@ -296,6 +342,8 @@ describe('summary: what a check looked at', () => {
     electronError: null,
     packages: packageChecks(osvQueries(DEPS), [{ id: 'GHSA-aaaa-bbbb-cccc', pkg: 'dompurify', version: '3.4.18' }]),
     packagesError: null,
+    github: { version: APP, latest: '0.6.1', commit: BUILD, behind: 2 },
+    githubError: null,
   };
   it('a stored summary comes back as written; doctored fields are dropped, text is capped', () => {
     expect(parseSummary(JSON.parse(JSON.stringify(good)))).toEqual(good);
@@ -316,6 +364,8 @@ describe('summary: what a check looked at', () => {
       electronError: `<img src=x onerror=alert(1)>${'x'.repeat(500)}`.slice(0, 200),
       packages: [{ name: 'fine', version: '2.0.0', vulns: 999 }, { name: 'neg', version: '1.0.0', vulns: 0 }, { name: 'frac', version: '1.0.0', vulns: 0 }],
       packagesError: null,
+      github: null,
+      githubError: null,
     });
     expect(parseSummary({ at: NOW, electron: { version: '<b>' }, packages: 'x', ms: 1e12 })).toMatchObject({ electron: null, packages: null, ms: 3_600_000 });
     const many = Array.from({ length: MAX_SUMMARY_PACKAGES + 10 }, (_, i) => ({ name: `p${i}`, version: '1.0.0', vulns: 0 }));
@@ -329,6 +379,139 @@ describe('summary: what a check looked at', () => {
     expect(sameBuild(s, { ...DEPS, packages: DEPS.packages.slice(1) })).toBe(false);
     expect(sameBuild({ ...s, packages: null }, DEPS)).toBe(true);
     expect(sameBuild({ ...s, electron: null }, { ...DEPS, electron: '45.4.3' })).toBe(false); // the list starts with Electron
+  });
+  it('and about one One: another version or commit drops it; a summary without the GitHub part is kept', () => {
+    expect(sameBuild(good, DEPS)).toBe(true);
+    expect(sameBuild(good, { ...DEPS, app: '0.6.1' })).toBe(false);
+    expect(sameBuild(good, { ...DEPS, commit: sha(11).slice(0, 7) })).toBe(false);
+    expect(sameBuild(good, { ...DEPS, commit: null })).toBe(false);
+    expect(sameBuild({ ...good, github: null, githubError: 'GitHub answered 404' }, { ...DEPS, app: '0.6.1' })).toBe(true);
+  });
+  it('the GitHub part of a stored summary: every field typed, a doctored one dropped', () => {
+    const g = (o: Record<string, unknown>) => parseSummary({ at: NOW, github: { version: '0.6.0', latest: '0.6.1', commit: BUILD, behind: 1, ...o } })!.github;
+    expect(g({})).toEqual({ version: '0.6.0', latest: '0.6.1', commit: BUILD, behind: 1 });
+    expect(g({ behind: 0 })!.behind).toBe(0);
+    expect(g({ behind: COMMITS_LISTED - 1 })!.behind).toBe(COMMITS_LISTED - 1);
+    for (const bad of [-1, 1.5, COMMITS_LISTED, 1e9, '2', null, NaN, {}]) expect(g({ behind: bad })!.behind, String(bad)).toBeNull();
+    expect(g({ commit: 'nope', behind: 3 })).toMatchObject({ commit: null, behind: null }); // no commit, no position
+    for (const bad of ['0.6.1<img>', '0.6.1-beta.1', 'v0.6.1', '06.1.0', '1.2', '<script>', 'x'.repeat(50), 6, {}]) expect(g({ latest: bad })!.latest, String(bad)).toBeNull();
+    expect(g({ latest: 5 })!.latest).toBeNull();
+    for (const bad of ['<b>', '0.6.0 /home/me', '', 6, null, 'x'.repeat(60)]) expect(g({ version: bad }), String(bad)).toBeNull();
+    for (const bad of [null, 'x', 5, []]) expect(parseSummary({ at: NOW, github: bad })!.github, String(bad)).toBeNull();
+    expect(parseSummary({ at: NOW, githubError: `<img src=x onerror=alert(1)>${'x'.repeat(500)}` })!.githubError).toBe(`<img src=x onerror=alert(1)>${'x'.repeat(500)}`.slice(0, 200));
+    expect(parseSummary({ at: NOW, githubError: 42 })!.githubError).toBeNull();
+    // A summary stored before this half existed has neither field.
+    expect(parseSummary({ at: NOW })).toMatchObject({ github: null, githubError: null });
+  });
+});
+
+describe('One on GitHub: release tags, commits, findings (pure)', () => {
+  const tag = (name: unknown) => ({ name, commit: { sha: sha(1), url: 'https://api.github.com/x' }, zipball_url: 'https://evil.test/z' });
+  const g = (o: Partial<GithubSummary> = {}): GithubSummary => ({ version: APP, latest: APP, commit: BUILD, behind: 0, ...o });
+
+  it('the repository is the one in package.json, and every path/link is built from it', () => {
+    const root = path.resolve(__dirname, '../../..');
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    expect(pkg.repository).toBe(`github:${GITHUB_REPO}`);
+    expect(GITHUB_TAGS_PATH).toBe(`/repos/${GITHUB_REPO}/tags?per_page=100`);
+    expect(GITHUB_COMMITS_PATH).toBe(`/repos/${GITHUB_REPO}/commits?per_page=30`);
+    expect(GITHUB_PAGE).toBe(`https://github.com/${GITHUB_REPO}`);
+    expect(releaseUrl('0.6.1')).toBe(`https://github.com/${GITHUB_REPO}/releases/tag/v0.6.1`);
+    expect(COMMITS_PAGE).toBe(`https://github.com/${GITHUB_REPO}/commits`);
+  });
+
+  it('the newest release is the highest vX.Y.Z tag, compared as numbers (v0.10.0 is newer than v0.9.0)', () => {
+    expect(newestReleaseTag([tag('v0.6.0'), tag('v0.5.9')])).toBe('0.6.0');
+    expect(newestReleaseTag([tag('v0.9.0'), tag('v0.10.0'), tag('v0.8.7')])).toBe('0.10.0');
+    expect(newestReleaseTag([tag('v0.5.9'), tag('v0.6.0'), tag('v0.6.0.1'), tag('v1.0.0'), tag('v0.99.99')])).toBe('1.0.0');
+    expect(newestReleaseTag([tag('v1.2.3')])).toBe('1.2.3');
+    expect(newestReleaseTag([])).toBeNull();
+  });
+
+  it('prereleases and odd names are not releases', () => {
+    for (const name of ['v1.0.0-beta.1', 'v2.0.0-rc.1', '0.7.0', 'V0.7.0', 'v0.7', 'v0.7.0.1', 'v01.2.3', 'v0.07.0', 'v0.7.0 ', ' v0.7.0', 'v0.7.0\n', 'latest', 'v', '', 'vx.y.z', 'v99999.0.0', `v${'1'.repeat(30)}.0.0`, 'v0.7.0/../../x', 'v0.7.0"><script>', 'v1.0.0+build', `v0.7.0${'x'.repeat(500)}`]) {
+      expect(newestReleaseTag([tag('v0.6.0'), tag(name)]), JSON.stringify(name)).toBe('0.6.0');
+    }
+    expect(newestReleaseTag([tag('v1.0.0-beta.1')])).toBeNull();
+    for (const bad of [null, 5, {}, [null, 'v9.9.9', 7, { name: 99 }, { name: null }, { name: ['v9.9.9'] }, {}]]) {
+      if (Array.isArray(bad)) expect(newestReleaseTag(bad)).toBeNull();
+      else expect(() => newestReleaseTag(bad), JSON.stringify(bad)).toThrow(/Unexpected reply from GitHub/);
+    }
+    expect(() => newestReleaseTag({ message: 'Not Found' })).toThrow(/Unexpected reply from GitHub/);
+  });
+
+  it('only the first page counts (the API sends one page; a longer list is not read)', () => {
+    const list = Array.from({ length: TAGS_LISTED }, () => tag('v0.1.0'));
+    expect(newestReleaseTag([...list, tag('v9.9.9')])).toBe('0.1.0');
+    expect(newestReleaseTag([...list.slice(1), tag('v9.9.9')])).toBe('9.9.9');
+  });
+
+  it('isTagVersion: plain X.Y.Z only (it ends up in a link)', () => {
+    for (const ok of ['0.0.0', '0.6.1', '10.20.30', '9999.9999.9999']) expect(isTagVersion(ok), ok).toBe(true);
+    for (const bad of ['', '1.2', '1.2.3.4', '01.2.3', '1.2.3-beta', '10000.0.0', ' 1.2.3', '1.2.3/', '1.2.3?x', '1.2.3#', '<1.2.3>', 'v1.2.3', 123, null, undefined]) expect(isTagVersion(bad), String(bad)).toBe(false);
+  });
+
+  it('parseCommit: lowercase hex, 7–40 characters; "-dirty" is dropped; anything else is "unknown"', () => {
+    expect(parseCommit('abc1234')).toBe('abc1234');
+    expect(parseCommit('abc1234-dirty')).toBe('abc1234');
+    expect(parseCommit(sha(10))).toBe(sha(10));
+    for (const bad of ['dev', '', 'abc123', 'ABC1234', 'abc1234-dirty-dirty', 'abc1234 ', 'abc1234\n', 'abc1234-x', 'g'.repeat(10), 'a'.repeat(41), '../abc1234', 'abc1234;rm -rf', 1234567, null, undefined, {}]) expect(parseCommit(bad), String(bad)).toBeNull();
+  });
+
+  it('commits: the build\'s place among the newest commits (0 = the newest one)', () => {
+    const list = [sha(10), sha(11), sha(12), sha(13)].map((x) => ({ sha: x, commit: { message: 'x' } }));
+    expect(commitsBehind(list, sha(10).slice(0, 7))).toBe(0);
+    expect(commitsBehind(list, sha(12).slice(0, 7))).toBe(2);
+    expect(commitsBehind(list, sha(13))).toBe(3); // the whole id works too
+    expect(commitsBehind(list, 'abcdef1')).toBeNull(); // not there: an older build, or not pushed yet
+    expect(commitsBehind(list, null)).toBeNull(); // a development build
+    expect(commitsBehind([], BUILD)).toBeNull();
+  });
+
+  it('commits: the number is the place in the reply (an odd entry still counts as a place); only the first page is read', () => {
+    const odd = [null, 5, { sha: 'ZZ' + sha(10).slice(2) }, { sha: sha(11).slice(0, 39) }, { sha: LETTERS.toUpperCase() }, { sha: 7 }, { sha: sha(12) }];
+    expect(commitsBehind(odd, sha(12).slice(0, 7))).toBe(6);
+    expect(commitsBehind([{ sha: LETTERS }], LETTERS.slice(0, 7))).toBe(0);
+    expect(commitsBehind([{ sha: LETTERS.toUpperCase() }], LETTERS.slice(0, 7))).toBeNull(); // GitHub writes lowercase
+    const page = Array.from({ length: COMMITS_LISTED }, (_, i) => ({ sha: sha(20 + (i % 70)) }));
+    expect(commitsBehind([...page, { sha: sha(10) }], BUILD)).toBeNull(); // the 31st is not read
+    expect(commitsBehind([...page.slice(1), { sha: sha(10) }], BUILD)).toBe(COMMITS_LISTED - 1);
+    for (const bad of [null, 'x', 5, {}, { message: 'Not Found' }]) expect(() => commitsBehind(bad, BUILD), JSON.stringify(bad)).toThrow(/Unexpected reply from GitHub/);
+  });
+
+  it('a newer release is a warning with both versions and a link built from the version', () => {
+    const f = githubFindingsOf(g({ latest: '0.6.1' }));
+    expect(f).toEqual([
+      { id: 'app-update', kind: 'app-update', level: 'warn', pkg: 'one', version: '0.6.0', fixed: '0.6.1', summary: 'One 0.6.1 is out on GitHub. This build is 0.6.0.', url: `https://github.com/${GITHUB_REPO}/releases/tag/v0.6.1` },
+    ]);
+    expect(alerting(f)).toHaveLength(1); // the shield counts it
+    expect(githubFindingsOf(g({ latest: '0.10.0', version: '0.9.0' }))[0]).toMatchObject({ fixed: '0.10.0' });
+  });
+
+  it('same release, a build that is ahead, no tag at all, a prerelease build of the newest: no release row', () => {
+    expect(githubFindingsOf(g({ latest: '0.6.0' }))).toEqual([]);
+    expect(githubFindingsOf(g({ latest: '0.5.9' }))).toEqual([]);
+    expect(githubFindingsOf(g({ latest: null }))).toEqual([]);
+    expect(githubFindingsOf(g({ latest: '0.6.0', version: '0.6.0-beta.1' })).map((f) => f.id)).toEqual(['app-update']);
+    expect(githubFindingsOf(g({ latest: '0.6.0', version: '0.6.1-beta.1' }))).toEqual([]);
+  });
+
+  it('new commits are a note (info, no shield) with the build\'s commit; nothing when up to date or unknown', () => {
+    const [c] = githubFindingsOf(g({ behind: 3 }));
+    expect(c).toEqual({ id: 'app-commits', kind: 'app-commits', level: 'info', pkg: 'one', version: BUILD, fixed: null, summary: '3 new commits on GitHub since this build.', url: COMMITS_PAGE });
+    expect(githubFindingsOf(g({ behind: 1 }))[0].summary).toBe('1 new commit on GitHub since this build.');
+    expect(alerting(githubFindingsOf(g({ behind: 3 })))).toEqual([]);
+    expect(githubFindingsOf(g({ behind: 0 }))).toEqual([]);
+    expect(githubFindingsOf(g({ behind: null }))).toEqual([]);
+    expect(githubFindingsOf(g({ behind: 4, commit: null }))).toEqual([]);
+    expect(githubFindingsOf(g({ latest: '0.7.0', behind: 2 })).map((f) => f.id)).toEqual(['app-update', 'app-commits']);
+  });
+
+  it('githubSummary: both replies against this build; a wrong shape in either is an error', () => {
+    expect(githubSummary([tag('v0.7.0')], [{ sha: sha(11) }, { sha: sha(10) }], { app: APP, commit: BUILD })).toEqual({ version: APP, latest: '0.7.0', commit: BUILD, behind: 1 });
+    expect(githubSummary([], [], { app: APP, commit: null })).toEqual({ version: APP, latest: null, commit: null, behind: null });
+    expect(() => githubSummary({}, [], { app: APP, commit: BUILD })).toThrow(/GitHub/);
+    expect(() => githubSummary([], 'x', { app: APP, commit: BUILD })).toThrow(/GitHub/);
   });
 });
 
@@ -382,8 +565,36 @@ describe('shipped dependency list (build time)', () => {
     expect(osvQueries(parseShipped(real, real.electron))).toHaveLength(real.packages.length + 1);
   });
   it('the app drops odd entries instead of sending them', () => {
-    expect(parseShipped({ packages: [{ name: 'ok', version: '1.2.3' }, { name: 'C:\\Users\\me', version: '1.0.0' }, { name: 'x', version: '1.0.0 /home/me' }, null, 'x'] }, '45.4.1')).toEqual({ electron: '45.4.1', packages: [{ name: 'ok', version: '1.2.3' }] });
-    expect(parseShipped(null, '45.4.1')).toEqual({ electron: '45.4.1', packages: [] });
+    expect(parseShipped({ packages: [{ name: 'ok', version: '1.2.3' }, { name: 'C:\\Users\\me', version: '1.0.0' }, { name: 'x', version: '1.0.0 /home/me' }, null, 'x'] }, '45.4.1')).toEqual({ electron: '45.4.1', packages: [{ name: 'ok', version: '1.2.3' }], app: '', commit: null });
+    expect(parseShipped(null, '45.4.1')).toEqual({ electron: '45.4.1', packages: [], app: '', commit: null });
+  });
+  it('the build\'s own version and commit: the running app\'s version, a strictly validated commit', () => {
+    expect(parseShipped({ packages: [], commit: BUILD }, '45.4.1', '0.6.0')).toMatchObject({ app: '0.6.0', commit: BUILD });
+    expect(parseShipped({ packages: [], commit: `${BUILD}-dirty` }, '45.4.1', '0.6.0').commit).toBe(BUILD);
+    for (const bad of ['dev', '', 'ABCDEF1', 'abc123', 'abc1234 --upload', '../x', `${'a'.repeat(41)}`, 7, null, {}]) expect(parseShipped({ packages: [], commit: bad }, '45.4.1', '0.6.0').commit, String(bad)).toBeNull();
+    for (const bad of ['', 'dev', '0.6', '<b>0.6.0</b>', '0.6.0 /home/me']) expect(parseShipped(null, '45.4.1', bad).app, bad).toBe('');
+  });
+  it('the build script writes the commit next to the versions; a dev build or an odd value writes none', () => {
+    expect(buildCommit('abc1234')).toBe('abc1234');
+    expect(buildCommit('abc1234-dirty')).toBe('abc1234');
+    for (const bad of ['', undefined, null, 'dev', 'abc123', 'ABC1234', 'abc1234;rm', 5]) expect(buildCommit(bad), String(bad)).toBe('');
+    const root = path.resolve(__dirname, '../../..');
+    fs.mkdirSync(path.join(root, '.tmp'), { recursive: true });
+    const dir = fs.mkdtempSync(path.join(root, '.tmp', 'updates-unit-'));
+    try {
+      const file = path.join(dir, 'main/shipped-deps.json');
+      writeShippedDeps(root, file, { commit: 'abc1234-dirty' });
+      const withCommit = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(withCommit.commit).toBe('abc1234');
+      expect(Object.keys(withCommit).sort()).toEqual(['commit', 'electron', 'packages']);
+      expect(parseShipped(withCommit, withCommit.electron, '0.6.0').commit).toBe('abc1234');
+      writeShippedDeps(root, file, {});
+      expect(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).sort()).toEqual(['electron', 'packages']);
+      writeShippedDeps(root, file, { commit: 'dev' });
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).not.toHaveProperty('commit');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -394,7 +605,27 @@ interface Call {
   init: FetchInit;
 }
 
-function setup(o: { enabled?: boolean; state?: unknown; eolBody?: unknown; batch?: (queries: { package: { name: string }; version: string }[]) => unknown; vuln?: (id: string) => unknown; fail?: (url: string) => boolean; shipped?: unknown } = {}) {
+const TAGS_URL = UPDATE_ENDPOINTS.github + GITHUB_TAGS_PATH;
+const COMMITS_URL = UPDATE_ENDPOINTS.github + GITHUB_COMMITS_PATH;
+
+function setup(
+  o: {
+    enabled?: boolean;
+    state?: unknown;
+    eolBody?: unknown;
+    batch?: (queries: { package: { name: string }; version: string }[]) => unknown;
+    vuln?: (id: string) => unknown;
+    fail?: (url: string) => boolean;
+    shipped?: unknown;
+    /** What GitHub answers: the release tags, the newest commits (default: this build is the newest of both). */
+    tags?: unknown;
+    commits?: unknown;
+    /** An error status (or a reply that is not JSON) for the GitHub URLs. */
+    ghStatus?: number;
+    ghRaw?: string;
+    appVersion?: string;
+  } = {},
+) {
   const calls: Call[] = [];
   const events: UpdateStatus[] = [];
   const written: unknown[] = [];
@@ -403,7 +634,8 @@ function setup(o: { enabled?: boolean; state?: unknown; eolBody?: unknown; batch
   const deps: UpdateCheckDeps = {
     isEnabled: () => flags.enabled,
     electronVersion: '45.4.1',
-    shipped: () => ('shipped' in o ? o.shipped : { electron: '45.3.4', packages: DEPS.packages }),
+    appVersion: o.appVersion ?? APP,
+    shipped: () => ('shipped' in o ? o.shipped : { electron: '45.3.4', packages: DEPS.packages, commit: BUILD }),
     endpoints: UPDATE_ENDPOINTS,
     allow: (u) => isAllowedUpdateUrl(u),
     fetch: async (url, init) => {
@@ -415,6 +647,11 @@ function setup(o: { enabled?: boolean; state?: unknown; eolBody?: unknown; batch
         return json(o.batch ? o.batch(queries) : { results: queries.map(() => ({})) });
       }
       if (url.startsWith('https://api.osv.dev/v1/vulns/')) return json(o.vuln ? o.vuln(decodeURIComponent(url.slice('https://api.osv.dev/v1/vulns/'.length))) : GHSA);
+      if (url === TAGS_URL || url === COMMITS_URL) {
+        if (o.ghStatus) return json({ message: 'nope' }, o.ghStatus);
+        if (o.ghRaw !== undefined) return { ok: true, status: 200, headers: { get: () => null }, text: async () => o.ghRaw! };
+        return url === TAGS_URL ? json('tags' in o ? o.tags : [{ name: `v${APP}` }, { name: 'v0.5.9' }]) : json('commits' in o ? o.commits : [{ sha: sha(10) }, { sha: sha(11) }, { sha: sha(12) }]);
+      }
       return json({}, 404);
     },
     readState: async () => flags.state,
@@ -448,6 +685,8 @@ describe('UpdateCheckService', () => {
     expect(t.calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
       'GET https://endoflife.date/api/v1/products/electron/',
       'POST https://api.osv.dev/v1/querybatch',
+      `GET ${TAGS_URL}`,
+      `GET ${COMMITS_URL}`,
       'GET https://api.osv.dev/v1/vulns/GHSA-aaaa-bbbb-cccc',
     ]);
     // Same payload as an automatic check: names + versions, nothing about the setting or the trigger.
@@ -456,34 +695,37 @@ describe('UpdateCheckService', () => {
     expect(t.written).toHaveLength(1);
     t.flags.now = NOW + 8 * DAY; // due, but the setting is off
     await expect(t.svc.check(false)).rejects.toMatchObject({ code: 'EDISABLED' });
-    expect(t.calls).toHaveLength(3);
+    expect(t.calls).toHaveLength(5);
     // Manual again: no 7-day rule.
     t.flags.now = NOW + 8 * DAY + 1000;
     await t.svc.check(true);
-    expect(t.calls).toHaveLength(6);
+    expect(t.calls).toHaveLength(10);
   });
 
   it('switched on: the automatic check goes when due', async () => {
     const t = setup({ enabled: true });
     await t.svc.check(false);
-    expect(t.calls).toHaveLength(2);
+    expect(t.calls).toHaveLength(4);
     t.flags.enabled = false; // switched off later: automatic refused, even when due
     t.flags.now = NOW + 8 * DAY;
     await expect(t.svc.check(false)).rejects.toMatchObject({ code: 'EDISABLED' });
-    expect(t.calls).toHaveLength(2);
+    expect(t.calls).toHaveLength(4);
   });
 
-  it('a check: one GET, one POST with names + versions only, one GET per advisory; the result is cached', async () => {
+  it('a check: GETs for Electron and GitHub, one POST with names + versions only, one GET per advisory; the result is cached', async () => {
     const t = setup({ eolBody: eol({ latest45: '45.4.3' }), batch: dompurifyHit });
     const s = await t.svc.check(false);
     expect(t.calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
       'GET https://endoflife.date/api/v1/products/electron/',
       'POST https://api.osv.dev/v1/querybatch',
+      `GET ${TAGS_URL}`,
+      `GET ${COMMITS_URL}`,
       'GET https://api.osv.dev/v1/vulns/GHSA-aaaa-bbbb-cccc',
     ]);
-    // Everything that leaves: no query strings, no extra headers, and this exact body (the running Electron, not the list's).
+    // Everything that leaves: no query strings (GitHub: the page size, fixed), no extra headers, and this exact body
+    // (the running Electron, not the list's).
     for (const c of t.calls) {
-      expect(new URL(c.url).search).toBe('');
+      expect(new URL(c.url).search).toBe(new URL(c.url).hostname === 'api.github.com' ? `?per_page=${c.url.includes('/tags') ? TAGS_LISTED : COMMITS_LISTED}` : '');
       expect(Object.keys(c.init.headers).sort()).toEqual(c.init.method === 'POST' ? ['accept', 'content-type'] : ['accept']);
     }
     expect(JSON.parse(t.calls[1].init.body!)).toEqual({ queries: osvQueries(DEPS) });
@@ -493,6 +735,8 @@ describe('UpdateCheckService', () => {
     expect(t.written).toHaveLength(1);
     expect(t.written[0]).toMatchObject({ v: 1, lastChecked: NOW, lastError: null });
     expect(t.written[0]).not.toHaveProperty('checking');
+    // Nothing about this build leaves (its commit is compared here, never put into a request).
+    for (const c of t.calls) expect(c.url + JSON.stringify(c.init)).not.toContain(BUILD);
     // main → renderer: "checking", then the result.
     expect(t.events.map((e) => e.checking)).toEqual([true, false]);
 
@@ -505,15 +749,15 @@ describe('UpdateCheckService', () => {
   it('automatic checks are a week apart; "Check now" always goes', async () => {
     const t = setup();
     await t.svc.check(false);
-    expect(t.calls).toHaveLength(2);
+    expect(t.calls).toHaveLength(4);
     t.flags.now = NOW + 6 * DAY;
     await t.svc.check(false);
-    expect(t.calls).toHaveLength(2);
-    await t.svc.check(true);
     expect(t.calls).toHaveLength(4);
+    await t.svc.check(true);
+    expect(t.calls).toHaveLength(8);
     t.flags.now += 7 * DAY;
     await t.svc.check(false);
-    expect(t.calls).toHaveLength(6);
+    expect(t.calls).toHaveLength(12);
   });
 
   it('a check keeps a summary of what it looked at and how long it took; a new process reads it back', async () => {
@@ -523,7 +767,7 @@ describe('UpdateCheckService', () => {
     const s = await t.svc.check(true);
     expect(s.summary).toEqual({
       at: NOW,
-      ms: 1200,
+      ms: 2000, // five requests, 400 ms each
       electron: { version: '45.4.1', latest: '45.4.3', eol: '2027-04-27', supported: true, newestMajor: '46' },
       electronError: null,
       packages: [
@@ -533,6 +777,8 @@ describe('UpdateCheckService', () => {
         { name: '@codemirror/view', version: '6.43.15', vulns: 0 },
       ],
       packagesError: null,
+      github: { version: APP, latest: APP, commit: BUILD, behind: 0 },
+      githubError: null,
     });
     // Persisted with the findings; the copy handed out is not the service's own.
     expect((t.written[0] as { summary: unknown }).summary).toEqual(s.summary);
@@ -559,7 +805,7 @@ describe('UpdateCheckService', () => {
     const t = setup();
     const [a, b] = await Promise.all([t.svc.check(true), t.svc.check(true)]);
     expect(a.lastChecked).toBe(b.lastChecked);
-    expect(t.calls).toHaveLength(2);
+    expect(t.calls).toHaveLength(4);
   });
 
   it('offline: quiet failure, the previous findings and date stay, the next launch tries again', async () => {
@@ -603,7 +849,7 @@ describe('UpdateCheckService', () => {
 
   it('refuses a URL outside the allowlist before any request', async () => {
     const t = setup();
-    (t.deps as { endpoints: unknown }).endpoints = { eol: 'https://evil.example', osv: 'http://api.osv.dev' };
+    (t.deps as { endpoints: unknown }).endpoints = { eol: 'https://evil.example', osv: 'http://api.osv.dev', github: 'https://api.github.com.evil.test' };
     const s = await t.svc.check(true);
     expect(t.calls).toEqual([]);
     expect(s.lastError).toBe('Host not allowed');
@@ -622,6 +868,245 @@ describe('UpdateCheckService', () => {
     const t = setup({ shipped: null });
     await t.svc.check(true);
     expect(JSON.parse(t.calls[1].init.body!)).toEqual({ queries: [{ package: { name: 'electron', ecosystem: 'npm' }, version: '45.4.1' }] });
+  });
+});
+
+describe('UpdateCheckService: One on GitHub', () => {
+  const GH = 'https://api.github.com/';
+  const ghCalls = (t: ReturnType<typeof setup>) => t.calls.filter((c) => c.url.startsWith(GH));
+  const row = (f: Finding) => `${f.level} ${f.kind} ${f.version} → ${f.fixed}`;
+
+  it('asks GitHub for the tags and the newest commits: two plain GETs, fixed paths, nothing about this build', async () => {
+    const t = setup({ tags: [{ name: 'v0.6.1' }, { name: 'v0.6.0' }] });
+    await t.svc.check(true);
+    expect(ghCalls(t).map((c) => `${c.init.method} ${c.url}`)).toEqual([`GET ${TAGS_URL}`, `GET ${COMMITS_URL}`]);
+    for (const c of ghCalls(t)) {
+      expect(c.init.headers).toEqual({ accept: 'application/vnd.github+json' });
+      expect(c.init.body).toBeUndefined();
+      expect(c.url).not.toContain(BUILD);
+      expect(c.url).not.toContain(APP);
+    }
+  });
+
+  it('a newer release tag is a warning (the shield counts it); the summary says what GitHub has', async () => {
+    const t = setup({ tags: [{ name: 'v0.6.0' }, { name: 'v0.6.1' }, { name: 'v0.5.9' }] });
+    const s = await t.svc.check(true);
+    expect(s.findings.map(row)).toEqual(['warn app-update 0.6.0 → 0.6.1', 'info electron-major 45.4.1 → null']);
+    expect(s.findings[0]).toMatchObject({ pkg: 'one', url: releaseUrl('0.6.1') });
+    expect(alerting(s.findings)).toHaveLength(1);
+    expect(s).toMatchObject({ lastChecked: NOW, lastError: null });
+    expect(s.summary).toMatchObject({ github: { version: APP, latest: '0.6.1', commit: BUILD, behind: 0 }, githubError: null });
+  });
+
+  it('the same release, an older tag, no tag at all: no release row, no error', async () => {
+    for (const tags of [[{ name: 'v0.6.0' }], [{ name: 'v0.5.0' }, { name: 'v0.4.0' }], [], [{ name: 'v1.0.0-beta.1' }]]) {
+      const s = await setup({ tags }).svc.check(true);
+      expect(s.findings.some((f) => f.kind === 'app-update'), JSON.stringify(tags)).toBe(false);
+      expect(s.lastError).toBeNull();
+      expect(s.summary!.github).toMatchObject({ latest: tags.length && tags[0].name === 'v0.6.0' ? '0.6.0' : tags.length && tags[0].name === 'v0.5.0' ? '0.5.0' : null });
+    }
+  });
+
+  it('v0.10.0 is newer than v0.9.0 for a build on 0.9.0', async () => {
+    const s = await setup({ appVersion: '0.9.0', tags: [{ name: 'v0.9.0' }, { name: 'v0.10.0' }] }).svc.check(true);
+    expect(s.findings.find((f) => f.kind === 'app-update')).toMatchObject({ version: '0.9.0', fixed: '0.10.0', url: releaseUrl('0.10.0') });
+  });
+
+  it('commits newer than this build are a note: listed, no shield; up to date or not found: nothing', async () => {
+    const behind = await setup({ commits: [{ sha: sha(12) }, { sha: sha(11) }, { sha: sha(10) }] }).svc.check(true);
+    expect(behind.findings.map(row)).toEqual(['info electron-major 45.4.1 → null', `info app-commits ${BUILD} → null`]);
+    expect(behind.findings[1].summary).toBe('2 new commits on GitHub since this build.');
+    expect(alerting(behind.findings)).toEqual([]);
+    expect(behind.summary!.github).toMatchObject({ commit: BUILD, behind: 2 });
+    const same = await setup().svc.check(true);
+    expect(same.findings.some((f) => f.kind === 'app-commits')).toBe(false);
+    expect(same.summary!.github!.behind).toBe(0);
+    const gone = await setup({ commits: [{ sha: sha(40) }, { sha: sha(41) }] }).svc.check(true); // an older build, or not pushed yet
+    expect(gone.findings.some((f) => f.kind === 'app-commits')).toBe(false);
+    expect(gone.summary!.github!.behind).toBeNull();
+    expect(gone.lastError).toBeNull();
+  });
+
+  it('a development build (no commit) or a build without the list still checks the release; a "-dirty" build counts as its commit', async () => {
+    const dev = await setup({ shipped: { electron: '45.3.4', packages: DEPS.packages }, tags: [{ name: 'v0.7.0' }], commits: [{ sha: sha(99) }] }).svc.check(true);
+    expect(dev.summary!.github).toEqual({ version: APP, latest: '0.7.0', commit: null, behind: null });
+    expect(dev.findings.map((f) => f.kind)).toContain('app-update');
+    expect(dev.findings.map((f) => f.kind)).not.toContain('app-commits');
+    const bare = await setup({ shipped: null, tags: [{ name: 'v0.7.0' }] }).svc.check(true);
+    expect(bare.summary!.github).toMatchObject({ latest: '0.7.0', commit: null });
+    expect(bare.summary!.packages).toHaveLength(1); // Electron only
+    const dirty = await setup({ shipped: { electron: '45.3.4', packages: DEPS.packages, commit: `${BUILD}-dirty` }, commits: [{ sha: sha(11) }, { sha: sha(10) }] }).svc.check(true);
+    expect(dirty.summary!.github).toMatchObject({ commit: BUILD, behind: 1 });
+  });
+
+  it('an error answer from GitHub is a failed GitHub part only: the others update, the check counts as failed', async () => {
+    for (const [status, text] of [[404, 'GitHub answered 404'], [500, 'GitHub answered 500'], [502, 'GitHub answered 502'], [403, 'GitHub is limiting requests: try again later'], [429, 'GitHub is limiting requests: try again later']] as const) {
+      const t = setup({ ghStatus: status, eolBody: eol({ latest45: '45.4.3' }), batch: dompurifyHit });
+      const s = await t.svc.check(true);
+      expect(s.lastError, String(status)).toBe(text);
+      expect(s.lastChecked).toBeNull();
+      expect(s.summary).toMatchObject({ github: null, githubError: text, electronError: null, packagesError: null });
+      expect(s.summary!.electron).toMatchObject({ latest: '45.4.3' });
+      expect(s.findings.map((f) => f.id)).toEqual(['vuln:GHSA-aaaa-bbbb-cccc:dompurify@3.4.18', 'electron-patch', 'electron-major']);
+    }
+  });
+
+  it('a reply that is not what GitHub sends is an error, never a crash', async () => {
+    const cases: [Parameters<typeof setup>[0], RegExp][] = [
+      [{ ghRaw: 'not json' }, /Unexpected reply \(not JSON\)/],
+      [{ ghRaw: '<!doctype html><title>Rate limit</title>' }, /Unexpected reply \(not JSON\)/],
+      [{ ghRaw: 'x'.repeat(5 * 1024 * 1024) }, /Unexpected reply \(too large\)/],
+      [{ tags: { message: 'Not Found', status: '404' } }, /Unexpected reply from GitHub/],
+      [{ commits: 'a string' }, /Unexpected reply from GitHub/],
+      [{ tags: null }, /Unexpected reply from GitHub/],
+    ];
+    for (const [o, re] of cases) {
+      const s = await setup(o).svc.check(true);
+      expect(s.lastError).toMatch(re);
+      expect(s.summary!.github).toBeNull();
+      expect(s.summary!.electron).not.toBeNull();
+    }
+  });
+
+  it('hostile tag names, ids and urls never reach a link, a request or the stored file', async () => {
+    const evil = ['v9.9.9"><script>alert(1)</script>', 'v9.9.9/../../../etc/passwd', 'v9.9.9?x=1', 'v9.9.9#frag', `v9.9.9${'x'.repeat(100_000)}`, 'v9.9.9-<img src=x onerror=alert(1)>', 'javascript:alert(1)', 'https://evil.test/v9.9.9'];
+    const tags = [...evil.map((name) => ({ name, zipball_url: 'https://evil.test/z', html_url: 'https://evil.test/h', commit: { sha: 'x', url: 'https://evil.test/c' } })), { name: 'v0.7.0' }];
+    const commits = [{ sha: '"><script>alert(1)</script>', html_url: 'https://evil.test/c' }, { sha: `${sha(10)}"><img src=x>` }, { sha: sha(10), commit: { message: '<script>alert(1)</script>' }, html_url: 'https://evil.test/c' }];
+    const t = setup({ tags, commits });
+    const s = await t.svc.check(true);
+    expect(s.summary!.github).toEqual({ version: APP, latest: '0.7.0', commit: BUILD, behind: 2 });
+    const urls = s.findings.map((f) => f.url);
+    expect(urls).toContain(releaseUrl('0.7.0'));
+    for (const u of urls) expect(u, u).toMatch(/^https:\/\/(github\.com\/s-kerdel\/One-Editor\/(releases\/tag\/v\d+\.\d+\.\d+|commits)|releases\.electronjs\.org\/?.*|endoflife\.date\/.*|osv\.dev\/.*)$/);
+    const file = JSON.stringify(t.flags.state) + JSON.stringify(s);
+    for (const bad of ['<script', 'onerror', 'evil.test', 'passwd', 'javascript:', 'xxxxxxxx']) expect(file, bad).not.toContain(bad);
+    // No request went anywhere but the three fixed paths of GitHub.
+    expect(ghCalls(t).map((c) => c.url)).toEqual([TAGS_URL, COMMITS_URL]);
+  });
+
+  it('a failed GitHub part keeps its previous rows; the others still update (and the other way round)', async () => {
+    let down = '';
+    const t = setup({ tags: [{ name: 'v0.6.1' }], eolBody: eol({ latest45: '45.4.3' }), fail: (u) => !!down && u.includes(down) });
+    const first = await t.svc.check(true);
+    expect(first.findings.map((f) => f.kind).sort()).toEqual(['app-update', 'electron-major', 'electron-patch']);
+    down = 'api.github.com';
+    t.flags.now = NOW + 8 * DAY;
+    const second = await t.svc.check(false);
+    expect(second.lastChecked).toBe(NOW); // not complete: the next launch asks again
+    expect(second.lastError).toBe('Could not reach the update services (offline?)');
+    expect(second.findings.map((f) => f.kind).sort()).toEqual(['app-update', 'electron-major', 'electron-patch']); // GitHub's rows kept
+    expect(second.summary).toMatchObject({ github: null, githubError: 'Could not reach the update services (offline?)', electronError: null });
+    expect(second.summary!.electron).not.toBeNull();
+    // The other way round: Electron and OSV down, GitHub up: its row is new, theirs stay from the file.
+    const u = setup({ state: JSON.parse(JSON.stringify(t.flags.state)), tags: [{ name: 'v0.7.0' }], fail: (x) => !x.includes('api.github.com') });
+    const mixed = await u.svc.check(true);
+    expect(mixed.findings.find((f) => f.kind === 'app-update')).toMatchObject({ fixed: '0.7.0' });
+    expect(mixed.findings.some((f) => f.kind === 'electron-patch')).toBe(true);
+    expect(mixed.summary).toMatchObject({ electron: null, packages: null, github: { latest: '0.7.0' }, githubError: null });
+    expect(mixed.lastChecked).toBe(NOW); // the stored date: this check did not complete either
+  });
+
+  it('the result, release rows included, is cached: a new process shows it without a request', async () => {
+    const t = setup({ tags: [{ name: 'v0.6.1' }], commits: [{ sha: sha(12) }, { sha: sha(10) }] });
+    const s = await t.svc.check(true);
+    expect(s.findings.map((f) => f.kind)).toEqual(expect.arrayContaining(['app-update', 'app-commits']));
+    const stored = JSON.parse(JSON.stringify(t.flags.state));
+    expect(stored.summary.github).toEqual({ version: APP, latest: '0.6.1', commit: BUILD, behind: 1 });
+    const again = setup({ state: stored });
+    const back = await again.svc.status();
+    expect(back.findings).toEqual(s.findings);
+    expect(back.summary).toEqual(s.summary);
+    expect(again.calls).toEqual([]);
+  });
+
+  it('after an update the old rows are gone: another version drops the release row, another commit the commits row', async () => {
+    const t = setup({ tags: [{ name: 'v0.6.1' }], commits: [{ sha: sha(12) }, { sha: sha(10) }] });
+    await t.svc.check(true);
+    const state = JSON.parse(JSON.stringify(t.flags.state));
+    const kinds = async (o: Parameters<typeof setup>[0]) => {
+      const x = setup({ state, ...o });
+      return { kinds: (await x.svc.status()).findings.map((f) => f.kind), summary: (await x.svc.status()).summary, calls: x.calls };
+    };
+    expect((await kinds({})).kinds).toEqual(expect.arrayContaining(['app-update', 'app-commits']));
+    const newer = await kinds({ appVersion: '0.6.1' });
+    expect(newer.kinds).not.toContain('app-update');
+    expect(newer.kinds).toContain('app-commits');
+    expect(newer.summary).toBeNull();
+    const rebuilt = await kinds({ shipped: { electron: '45.3.4', packages: DEPS.packages, commit: sha(12).slice(0, 7) } });
+    expect(rebuilt.kinds).toContain('app-update');
+    expect(rebuilt.kinds).not.toContain('app-commits');
+    const dev = await kinds({ shipped: { electron: '45.3.4', packages: DEPS.packages } });
+    expect(dev.kinds).not.toContain('app-commits');
+    expect(dev.calls).toEqual([]);
+  });
+
+  it('a GitHub address that is not allowed is refused before any request; the other services are asked as usual', async () => {
+    for (const github of ['http://api.github.com', 'https://api.github.com.evil.test', 'https://api.github.com:8443', 'https://github.com']) {
+      const t = setup();
+      (t.deps as { endpoints: unknown }).endpoints = { ...UPDATE_ENDPOINTS, github };
+      const s = await t.svc.check(true);
+      expect(ghCalls(t), github).toEqual([]);
+      expect(t.calls.some((c) => c.url.includes(new URL(github).host) && !c.url.startsWith(GH))).toBe(false);
+      expect(s.summary).toMatchObject({ github: null, githubError: 'Host not allowed' });
+      expect(s.summary!.electron).not.toBeNull();
+    }
+  });
+
+  it('a build without a usable version does not compare against GitHub', async () => {
+    const t = setup({ appVersion: 'dev' });
+    const s = await t.svc.check(true);
+    expect(ghCalls(t)).toEqual([]);
+    expect(s.summary).toMatchObject({ github: null, githubError: 'This build has no version to compare' });
+  });
+
+  it('a doctored update-check.json: only what a check could have written is shown, links only to the two GitHub pages', () => {
+    const upd = (o: Record<string, unknown> = {}) => ({ id: 'app-update', kind: 'app-update', level: 'warn', pkg: 'one', version: '0.6.0', fixed: '0.6.1', summary: 'x', url: releaseUrl('0.6.1'), ...o });
+    const com = (o: Record<string, unknown> = {}) => ({ id: 'app-commits', kind: 'app-commits', level: 'info', pkg: 'one', version: BUILD, fixed: null, summary: 'x', url: COMMITS_PAGE, ...o });
+    const kept = (f: unknown[]) => parseStatus({ findings: f }).findings.map((x) => x.id);
+    expect(kept([upd(), com()])).toEqual(['app-update', 'app-commits']);
+    const bad = [
+      upd({ url: 'https://github.com/evil/x' }),
+      upd({ url: releaseUrl('0.6.2') }), // not the page of its own version
+      upd({ url: `${releaseUrl('0.6.1')}?x=1` }),
+      upd({ url: `${releaseUrl('0.6.1')}/` }),
+      upd({ url: releaseUrl('0.6.1').replace('https', 'http') }),
+      upd({ url: `${releaseUrl('0.6.1')}@evil.test` }),
+      upd({ url: 'javascript:alert(1)' }),
+      upd({ url: COMMITS_PAGE }),
+      upd({ fixed: '0.6.1<img>', url: `${GITHUB_PAGE}/releases/tag/v0.6.1<img>` }),
+      upd({ fixed: '0.6.1-beta.1', url: `${GITHUB_PAGE}/releases/tag/v0.6.1-beta.1` }),
+      upd({ fixed: null }),
+      upd({ version: '<b>0.6.0</b>' }),
+      upd({ pkg: 'electron' }),
+      upd({ pkg: '../x' }),
+      com({ url: releaseUrl('0.6.1') }),
+      com({ url: `${COMMITS_PAGE}?q=x` }),
+      com({ url: 'https://evil.test/commits' }),
+      com({ version: 'not-a-commit' }),
+      com({ version: `${BUILD}-dirty` }),
+      com({ version: '<b>' }),
+      com({ pkg: 'dompurify' }),
+      // no other kind may point at github.com
+      { id: 'vuln:GHSA-aaaa-bbbb-cccc:dompurify@3.4.18', kind: 'vuln', level: 'high', pkg: 'dompurify', version: '3.4.18', fixed: null, summary: 'x', url: releaseUrl('0.6.1') },
+      { id: 'electron-patch', kind: 'electron-patch', level: 'warn', pkg: 'electron', version: '45.4.1', fixed: '45.4.3', summary: 'x', url: COMMITS_PAGE },
+      { id: 'electron-eol', kind: 'electron-eol', level: 'warn', pkg: 'electron', version: '45.4.1', fixed: null, summary: 'x', url: GITHUB_PAGE },
+    ];
+    expect(kept(bad)).toEqual([]);
+    expect(kept([...bad, upd()])).toEqual(['app-update']);
+    // A file from before this part existed still reads: rows and summary as they were, no GitHub half.
+    expect(parseStatus({ lastChecked: NOW, findings: [], summary: { at: NOW, ms: 5 } }).summary).toMatchObject({ github: null, githubError: null });
+  });
+
+  it('a GitHub reply never sets the weekly schedule: it follows the same lastChecked rule as the other parts', async () => {
+    const t = setup();
+    const s = await t.svc.check(false);
+    expect(s.lastChecked).toBe(NOW);
+    t.flags.now = NOW + 6 * DAY;
+    await t.svc.check(false);
+    expect(ghCalls(t)).toHaveLength(2); // not due: GitHub is not asked either
+    t.flags.now = NOW + 7 * DAY;
+    await t.svc.check(false);
+    expect(ghCalls(t)).toHaveLength(4);
   });
 });
 
@@ -654,12 +1139,12 @@ describe('IPC + preload bridge', () => {
     await w.bridge.check('yes' as unknown as boolean);
     await w.bridge.check({ force: true } as unknown as boolean);
     expect(w.sent.slice(1)).toEqual([[CH.check, false], [CH.check, false]]);
-    expect(w.calls).toHaveLength(2); // the first was due (never checked), the second was not
+    expect(w.calls).toHaveLength(4); // the first was due (never checked), the second was not
     expect(await w.bridge.check(true)).toMatchObject({ ok: true, result: { lastChecked: NOW } });
-    expect(w.calls).toHaveLength(4);
+    expect(w.calls).toHaveLength(8);
     // main validates too: a non-boolean straight on the channel is not a forced check.
     await w.handlers.get(CH.check)!({}, 'true');
-    expect(w.calls).toHaveLength(4);
+    expect(w.calls).toHaveLength(8);
   });
 
   it('switched off: automatic = an error reply and no request; "Check now" goes', async () => {
@@ -669,7 +1154,7 @@ describe('IPC + preload bridge', () => {
     expect(await w.handlers.get(CH.check)!({}, 'true')).toMatchObject({ ok: false, error: { code: 'EDISABLED' } });
     expect(w.calls).toEqual([]);
     expect(await w.bridge.check(true)).toMatchObject({ ok: true, result: { lastChecked: NOW, summary: { at: NOW } } });
-    expect(w.calls).toHaveLength(2);
+    expect(w.calls).toHaveLength(4);
     // An untrusted sender cannot make a manual check either.
     const u = wire(false, false);
     expect(await u.bridge.check(true)).toMatchObject({ ok: false, error: { code: 'EACCES' } });

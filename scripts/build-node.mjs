@@ -26,8 +26,9 @@ if (only === 'all' || only === 'electron') {
   jobs.push({ ...common, entryPoints: ['src/main/preload.ts'], outfile: `${outdir}/main/preload.cjs`, format: 'cjs', external: ['electron'] });
   // "Start web server": the utilityProcess entry that runs dist/server/cli.mjs (no Node mode: RunAsNode fuse off).
   jobs.push({ ...common, entryPoints: ['src/main/web-server-child.ts'], outfile: `${outdir}/main/web-server-child.cjs`, format: 'cjs' });
-  // What this build ships (names + versions from the lockfile), read by the opt-in "Security updates" check.
-  writeShippedDeps(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), path.resolve(outdir, 'main/shipped-deps.json'));
+  // What this build ships (names + versions from the lockfile, its commit), read by the opt-in "Security updates" check.
+  // SEC_EDIT_BUILD_COMMIT: set by stage.mjs (a dev build has none, so it never claims to be behind GitHub).
+  writeShippedDeps(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), path.resolve(outdir, 'main/shipped-deps.json'), { commit: process.env.SEC_EDIT_BUILD_COMMIT });
 }
 if (only === 'all' || only === 'server') {
   jobs.push({

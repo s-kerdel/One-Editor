@@ -65,13 +65,13 @@ grep -n "keyword" docs/llm/09-reference*.md
 
 ### shell: `src/main/update-check*.ts`
 
-- "Security updates": opt-in check for a newer Electron patch / end of support / known vulnerabilities in what the build ships, desktop only.
+- "Security updates": opt-in check for a newer Electron patch / end of support / known vulnerabilities in what the build ships / a newer One (release tag, new commits) on GitHub, desktop only.
 - **Files** (UI: Settings → Security updates):
   - pure rules in `shared/update-check.ts`;
   - requests, cache `<app data>/update-check.json` (findings + summary of what was checked) and the weekly rule in `main/update-check.ts`;
   - `updates/slot.ts` is the status-bar corner slot;
   - the rest (incl. `updates/summary.tsx`, the Settings summary) is the lazy `updates-ui` chunk, loaded after the idle Popups chunk.
-- `build-node.mjs` writes `dist/main/shipped-deps.json` from the lockfile: names + versions of every non-dev package
+- `build-node.mjs` writes `dist/main/shipped-deps.json` from the lockfile: names + versions of every non-dev package, plus the build's commit (`stage.mjs` passes `SEC_EDIT_BUILD_COMMIT`; none in a dev build)
 
 ### variables: `src/renderer/whitespace/`
 

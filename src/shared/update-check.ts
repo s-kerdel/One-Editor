@@ -1,7 +1,10 @@
 // "Security updates" (opt-in, desktop only): does this build ship an Electron or a library with a known
-// problem? Pure logic shared by main (src/main/update-check.ts does the requests) and the renderer UI.
-// Two public APIs, nothing else: endoflife.date (Electron patches / end of support) and OSV (known
-// vulnerabilities for the exact versions in dist/main/shipped-deps.json). No ids, paths or cookies.
+// problem, and is there a newer One? Pure logic shared by main (src/main/update-check.ts does the requests)
+// and the renderer UI. Three public APIs, nothing else: endoflife.date (Electron patches / end of support),
+// OSV (known vulnerabilities for the exact versions in dist/main/shipped-deps.json) and GitHub (the public
+// list of One's release tags and newest commits). No ids, paths or cookies.
+import { BRAND } from './brand';
+
 export const UPDATE_CHECK_CHANNELS = {
   status: 'updates:status',
   check: 'updates:check',
@@ -9,12 +12,21 @@ export const UPDATE_CHECK_CHANNELS = {
   changed: 'updates:changed',
 } as const;
 
-/** The only hosts a check may talk to. Don't add one: every host learns the user's IP + library versions. */
-export const UPDATE_HOSTS: ReadonlySet<string> = new Set(['endoflife.date', 'api.osv.dev']);
-export const UPDATE_ENDPOINTS = { eol: 'https://endoflife.date', osv: 'https://api.osv.dev' } as const;
+/** The only hosts a check may talk to. Don't add one: every host learns the user's IP + what they run. */
+export const UPDATE_HOSTS: ReadonlySet<string> = new Set(['endoflife.date', 'api.osv.dev', 'api.github.com']);
+export const UPDATE_ENDPOINTS = { eol: 'https://endoflife.date', osv: 'https://api.osv.dev', github: 'https://api.github.com' } as const;
 export const EOL_PATH = '/api/v1/products/electron/';
 export const OSV_BATCH_PATH = '/v1/querybatch';
 export const OSV_VULN_PATH = '/v1/vulns/';
+
+/** The One project on GitHub = package.json "repository" (a unit test keeps the two equal). */
+export const GITHUB_REPO = 's-kerdel/One-Editor';
+/** Commits asked for (the default branch's newest): a build further behind is "cannot tell", not a count. */
+export const COMMITS_LISTED = 30;
+/** One page of tags is the API's maximum; the project has a few dozen. */
+export const TAGS_LISTED = 100;
+export const GITHUB_TAGS_PATH = `/repos/${GITHUB_REPO}/tags?per_page=${TAGS_LISTED}`;
+export const GITHUB_COMMITS_PATH = `/repos/${GITHUB_REPO}/commits?per_page=${COMMITS_LISTED}`;
 
 export const CHECK_INTERVAL_MS = 7 * 86_400_000;
 export const EOL_WARN_DAYS = 45;
@@ -27,15 +39,17 @@ export const MAX_SUMMARY_PACKAGES = 2000;
 export type Severity = 'CRITICAL' | 'HIGH' | 'MODERATE' | 'LOW' | 'UNKNOWN';
 /** `high` = red, `warn` = orange, `info` = listed in the panel only (no shield). */
 export type FindingLevel = 'high' | 'warn' | 'info';
-export type FindingKind = 'vuln' | 'electron-patch' | 'electron-eol' | 'electron-major';
+export type FindingKind = 'vuln' | 'electron-patch' | 'electron-eol' | 'electron-major' | 'app-update' | 'app-commits';
+/** `Finding.pkg` of the two GitHub kinds: One itself (the UI shows BRAND). */
+export const APP_PKG = 'one';
 
 export interface Finding {
   id: string;
   kind: FindingKind;
   level: FindingLevel;
-  /** Package name ("electron", "dompurify"). */
+  /** Package name ("electron", "dompurify"); APP_PKG for One itself. */
   pkg: string;
-  /** Version this build ships. */
+  /** Version this build ships (app-commits: the build's commit). */
   version: string;
   /** Version that fixes it, when known. */
   fixed: string | null;
@@ -78,7 +92,19 @@ export interface PackageCheck {
   vulns: number;
 }
 
-/** One attempt, half by half: a failed half has no data, only its error (plain words). */
+/** What GitHub says about One, next to this build. */
+export interface GithubSummary {
+  /** The One this build is (package.json). */
+  version: string;
+  /** Newest release tag (X.Y.Z, no "v"); null = no release tag listed. */
+  latest: string | null;
+  /** The commit this build was made from (lowercase hex); null = not known (a dev build). */
+  commit: string | null;
+  /** Commits on the default branch newer than this build's (0 = it is the newest); null = cannot tell. */
+  behind: number | null;
+}
+
+/** One attempt, third by third: a failed part has no data, only its error (plain words). */
 export interface CheckSummary {
   /** When it started (ms) and how long it took. */
   at: number;
@@ -88,6 +114,8 @@ export interface CheckSummary {
   /** Everything sent to OSV, Electron first. */
   packages: PackageCheck[] | null;
   packagesError: string | null;
+  github: GithubSummary | null;
+  githubError: string | null;
 }
 
 export const NO_STATUS: UpdateStatus = { lastChecked: null, lastError: null, lastAttempt: null, checking: false, findings: [], summary: null };
@@ -98,6 +126,10 @@ export interface ShippedDeps {
   electron: string;
   /** Production dependencies (transitive included), exact versions, sorted, unique. */
   packages: { name: string; version: string }[];
+  /** The One that runs (package.json version); '' = unusable, then GitHub is not compared. */
+  app: string;
+  /** The commit this build was made from (see parseCommit); null = a dev build. */
+  commit: string | null;
 }
 
 // ---- host allowlist ---------------------------------------------------------------------------------
@@ -247,7 +279,7 @@ export interface OsvQuery {
 }
 
 /** One query per shipped package, Electron first. The whole request body: names + versions, nothing else. */
-export function osvQueries(deps: ShippedDeps): OsvQuery[] {
+export function osvQueries(deps: Pick<ShippedDeps, 'electron' | 'packages'>): OsvQuery[] {
   const seen = new Set<string>();
   const out: OsvQuery[] = [];
   for (const p of [{ name: 'electron', version: deps.electron }, ...deps.packages]) {
@@ -386,23 +418,106 @@ export function sortFindings(list: Finding[]): Finding[] {
   return [...list].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || sev(a) - sev(b) || a.pkg.localeCompare(b.pkg) || a.id.localeCompare(b.id));
 }
 
+// ---- One on GitHub ----------------------------------------------------------------------------------
+
+export const GITHUB_PAGE = `https://github.com/${GITHUB_REPO}`;
+export const COMMITS_PAGE = `${GITHUB_PAGE}/commits`;
+/** A plain `X.Y.Z` (no zero-padding): what a release tag spells, and what ends up in a link. */
+const TAG_VERSION = /^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})$/;
+export const isTagVersion = (v: unknown): v is string => typeof v === 'string' && TAG_VERSION.test(v);
+/** Built from a validated version, never taken from a reply. */
+export const releaseUrl = (version: string) => `${GITHUB_PAGE}/releases/tag/v${version}`;
+
+/** A build's commit as `git rev-parse --short` writes it (a "-dirty" mark dropped): lowercase hex, 7–40. */
+export function parseCommit(v: unknown): string | null {
+  const s = typeof v === 'string' ? v.replace(/-dirty$/, '') : '';
+  return /^[0-9a-f]{7,40}$/.test(s) ? s : null;
+}
+
+/** Newest release of a `/tags` reply: only `vX.Y.Z` names count (no prerelease, nothing odd). null = none. */
+export function newestReleaseTag(body: unknown): string | null {
+  if (!Array.isArray(body)) throw new Error('Unexpected reply from GitHub');
+  let best: string | null = null;
+  for (const t of body.slice(0, TAGS_LISTED)) {
+    const name = (t as { name?: unknown } | null)?.name;
+    const v = typeof name === 'string' && name.length <= 20 && name.startsWith('v') ? name.slice(1) : '';
+    if (isTagVersion(v) && (best === null || compareVersions(v, best) > 0)) best = v;
+  }
+  return best;
+}
+
+/** Where the build's commit sits in a `/commits` reply (the default branch, newest first): 0 = the newest,
+ *  null = not among the newest COMMITS_LISTED (an older build, or one not pushed yet) or no commit known. */
+export function commitsBehind(body: unknown, commit: string | null): number | null {
+  if (!Array.isArray(body)) throw new Error('Unexpected reply from GitHub');
+  if (!commit) return null;
+  const list = body.slice(0, COMMITS_LISTED);
+  for (let i = 0; i < list.length; i++) {
+    const sha = (list[i] as { sha?: unknown } | null)?.sha;
+    if (typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) && sha.startsWith(commit)) return i;
+  }
+  return null;
+}
+
+/** Both replies against this build. A wrong shape in either is an error (the half fails, its old rows stay). */
+export function githubSummary(tags: unknown, commits: unknown, build: { app: string; commit: string | null }): GithubSummary {
+  return { version: build.app, latest: newestReleaseTag(tags), commit: build.commit, behind: commitsBehind(commits, build.commit) };
+}
+
+export function githubFindingsOf(g: GithubSummary): Finding[] {
+  const out: Finding[] = [];
+  if (g.latest && compareVersions(g.latest, g.version) > 0) {
+    out.push({
+      id: 'app-update',
+      kind: 'app-update',
+      level: 'warn',
+      pkg: APP_PKG,
+      version: g.version,
+      fixed: g.latest,
+      summary: `${BRAND} ${g.latest} is out on GitHub. This build is ${g.version}.`,
+      url: releaseUrl(g.latest),
+    });
+  }
+  if (g.commit && g.behind) {
+    out.push({
+      id: 'app-commits',
+      kind: 'app-commits',
+      level: 'info',
+      pkg: APP_PKG,
+      version: g.commit,
+      fixed: null,
+      summary: `${g.behind} new commit${g.behind === 1 ? '' : 's'} on GitHub since this build.`,
+      url: COMMITS_PAGE,
+    });
+  }
+  return out;
+}
+
+/** Which request a finding comes from: a failed one keeps its previous rows. */
+export const sourceOf = (k: FindingKind): 'electron' | 'osv' | 'github' => (k === 'vuln' ? 'osv' : k === 'app-update' || k === 'app-commits' ? 'github' : 'electron');
+
 // ---- cache ------------------------------------------------------------------------------------------
 
 /** A finding is about one shipped version: once the build ships another one, it is gone. */
 export function stillShipped(findings: Finding[], deps: ShippedDeps): Finding[] {
   const shipped = new Set(deps.packages.map((p) => `${p.name}@${p.version}`));
-  return findings.filter((f) => (f.pkg === 'electron' ? f.version === deps.electron : shipped.has(`${f.pkg}@${f.version}`)));
+  return findings.filter((f) => {
+    if (f.kind === 'app-update') return f.version === deps.app;
+    if (f.kind === 'app-commits') return deps.commit !== null && f.version === deps.commit;
+    return f.pkg === 'electron' ? f.version === deps.electron : shipped.has(`${f.pkg}@${f.version}`);
+  });
 }
 
 /** A summary describes one build: after an update it no longer says what runs, so it is dropped. */
 export function sameBuild(s: CheckSummary, deps: ShippedDeps): boolean {
   if (s.electron && s.electron.version !== deps.electron) return false;
+  if (s.github && (s.github.version !== deps.app || s.github.commit !== deps.commit)) return false;
   if (!s.packages) return true;
   const now = osvQueries(deps);
   return s.packages.length === now.length && s.packages.every((p, i) => p.name === now[i].package.name && p.version === now[i].version);
 }
 
-const KINDS: FindingKind[] = ['vuln', 'electron-patch', 'electron-eol', 'electron-major'];
+const KINDS: FindingKind[] = ['vuln', 'electron-patch', 'electron-eol', 'electron-major', 'app-update', 'app-commits'];
 const time = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 
 /** A stored summary: the same checks as a fresh reply, every field typed and capped. */
@@ -432,8 +547,27 @@ export function parseSummary(raw: unknown): CheckSummary | null {
       packages.push({ name: r.name, version: r.version, vulns });
     }
   }
+  const g = (o.github && typeof o.github === 'object' ? o.github : null) as Record<string, unknown> | null;
+  const commit = g ? parseCommit(g.commit) : null;
+  const github: GithubSummary | null =
+    g && isShippedVersion(g.version)
+      ? {
+          version: g.version,
+          latest: isTagVersion(g.latest) ? g.latest : null,
+          commit,
+          behind: commit && typeof g.behind === 'number' && Number.isInteger(g.behind) && g.behind >= 0 && g.behind < COMMITS_LISTED ? g.behind : null,
+        }
+      : null;
   const ms = typeof o.ms === 'number' && Number.isFinite(o.ms) && o.ms > 0 ? Math.min(Math.round(o.ms), 3_600_000) : 0;
-  return { at, ms, electron, electronError: str(o.electronError, 200) || null, packages, packagesError: str(o.packagesError, 200) || null };
+  return { at, ms, electron, electronError: str(o.electronError, 200) || null, packages, packagesError: str(o.packagesError, 200) || null, github, githubError: str(o.githubError, 200) || null };
+}
+
+/** A row's link. The GitHub kinds link to exactly what a check builds (a release page / the commit list), nothing
+ *  else may point at github.com; the other kinds to one of the three source sites. */
+function linkOk(kind: FindingKind, r: Record<string, unknown>, url: string): boolean {
+  if (kind === 'app-update') return r.pkg === APP_PKG && isShippedVersion(r.version) && isTagVersion(r.fixed) && url === releaseUrl(r.fixed);
+  if (kind === 'app-commits') return r.pkg === APP_PKG && parseCommit(r.version) === r.version && url === COMMITS_PAGE;
+  return /^https:\/\/(osv\.dev|endoflife\.date|releases\.electronjs\.org)\//.test(`${url}/`);
 }
 
 /** update-check.json is only a file: take nothing from it that the UI would not accept from a check. */
@@ -447,7 +581,7 @@ export function parseStatus(raw: unknown): UpdateStatus {
     const kind = KINDS.find((k) => k === r.kind);
     const level = (['high', 'warn', 'info'] as const).find((l) => l === r.level);
     const url = str(r.url, 300);
-    if (!kind || !level || !isPackageName(r.pkg) || !str(r.id, 200) || !/^https:\/\/(osv\.dev|endoflife\.date|releases\.electronjs\.org)\//.test(`${url}/`)) continue;
+    if (!kind || !level || !isPackageName(r.pkg) || !str(r.id, 200) || !linkOk(kind, r, url)) continue;
     const severity = ([...SEVERITIES, 'UNKNOWN'] as Severity[]).find((s) => s === r.severity);
     findings.push({ id: str(r.id, 200), kind, level, pkg: r.pkg, version: str(r.version, 40), fixed: str(r.fixed, 40) || null, ...(severity ? { severity } : {}), summary: str(r.summary, 200), url });
   }

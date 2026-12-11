@@ -1,7 +1,8 @@
 // The exact versions a build ships, for the app's opt-in "Security updates" check (src/main/update-check.ts):
 // Electron + every production dependency of the lockfile, transitive ones included (what
 // `npm ls --omit=dev --all` lists). Written next to main.cjs by build-node.mjs, so the running app knows
-// its own versions without a lockfile. Names and versions only.
+// its own versions without a lockfile (and, in a packaged build, the commit it was made from). Names and
+// versions only.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,9 +35,19 @@ export function shippedEntries(lock) {
   return [...seen.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : a.version > b.version ? 1 : 0));
 }
 
-export function writeShippedDeps(root, file) {
+/** The commit a build was made from (stage.mjs: `git rev-parse --short HEAD`, maybe "-dirty"), or '' when it is
+ *  not a commit (a dev build). Main compares it with GitHub's newest commits; it is never sent anywhere.
+ *  @param {unknown} v */
+export function buildCommit(v) {
+  const s = typeof v === 'string' ? v.replace(/-dirty$/, '') : '';
+  return /^[0-9a-f]{7,40}$/.test(s) ? s : '';
+}
+
+/** @param {string} root @param {string} file @param {{ commit?: unknown }} [build] */
+export function writeShippedDeps(root, file, build = {}) {
   const deps = shippedDeps(JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')));
+  const commit = buildCommit(build.commit);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(deps));
+  fs.writeFileSync(file, JSON.stringify(commit ? { ...deps, commit } : deps));
   return deps;
 }

@@ -1,11 +1,19 @@
-// "Security updates" in the real desktop app, against a local stub of the two services (never the internet):
+// "Security updates" in the real desktop app, against a local stub of the three services (never the internet):
 // off by default = no automatic request at all; switch on → one check → shield + findings; the cache shows the
 // shield at the next launch without a request; offline = quiet; "Check now" works with the switch off too and
-// shows what was checked (summary); findings of versions no longer shipped go.
+// shows what was checked (summary); findings of versions no longer shipped go; a newer One on GitHub (release
+// tag) gets its own shield and row.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
+
+/** The One this package is (stage.mjs copies package.json's version into the staged app). */
+const APP_VERSION: string = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../package.json'), 'utf8')).version;
+/** The two GitHub requests of a check (fixed paths: shared/update-check.ts GITHUB_TAGS_PATH / GITHUB_COMMITS_PATH). */
+const GH_TAGS = '/repos/s-kerdel/One-Editor/tags?per_page=100';
+const GH_COMMITS = '/repos/s-kerdel/One-Editor/commits?per_page=30';
 
 interface Seen {
   method: string;
@@ -21,6 +29,8 @@ interface Stub {
   vulns: Record<string, string>;
   /** Newest patch the release list reports for the running major (null = the running version). */
   latest: string | null;
+  /** Newest release tag of One on GitHub (null = this package's own version = up to date). */
+  release: string | null;
   close(): Promise<void>;
 }
 
@@ -41,7 +51,7 @@ const ADVISORIES: Record<string, unknown> = {
 
 async function startStub(electron: string): Promise<Stub> {
   const major = electron.split('.')[0];
-  const stub: Stub = { origin: '', seen: [], vulns: {}, latest: null, close: async () => {} };
+  const stub: Stub = { origin: '', seen: [], vulns: {}, latest: null, release: null, close: async () => {} };
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (d) => (body += d));
@@ -62,6 +72,8 @@ async function startStub(electron: string): Promise<Stub> {
           },
         });
       }
+      if (req.method === 'GET' && req.url === GH_TAGS) return json([{ name: `v${stub.release ?? APP_VERSION}` }, { name: 'v0.0.1' }]);
+      if (req.method === 'GET' && req.url === GH_COMMITS) return json([]); // the build's commit is not among them: "cannot tell", no row
       if (req.method === 'POST' && req.url === '/v1/querybatch') {
         const queries: { package: { name: string } }[] = JSON.parse(body).queries;
         return json({ results: queries.map((q) => (stub.vulns[q.package.name] ? { vulns: [{ id: stub.vulns[q.package.name] }] } : {})) });
@@ -120,6 +132,7 @@ test('off by default: no automatic request, no shield; switch on → check → s
     await expect(page.locator('[data-testid="updates-check-now"]')).toBeEnabled();
     await expect(page.locator('[data-testid="updates-privacy"]')).toContainText('endoflife.date');
     await expect(page.locator('[data-testid="updates-privacy"]')).toContainText('api.osv.dev');
+    await expect(page.locator('[data-testid="updates-privacy"]')).toContainText('api.github.com');
     // An automatic check, even asked directly: main refuses while it is off.
     const refused = await page.evaluate(() => (window as any).secEditBridge.updates.check(false));
     expect(refused).toMatchObject({ ok: false, error: { code: 'EDISABLED' } });
@@ -132,12 +145,18 @@ test('off by default: no automatic request, no shield; switch on → check → s
     await toggle.click();
     await expect(page.locator('[data-testid="updates-last-checked"]')).toContainText('3 findings');
     expect(stub.seen.map((s) => `${s.method} ${s.url}`).sort()).toEqual(
-      ['GET /api/v1/products/electron/', 'POST /v1/querybatch', 'GET /v1/vulns/GHSA-aaaa-bbbb-cccc', 'GET /v1/vulns/GHSA-dddd-eeee-ffff'].sort(),
+      ['GET /api/v1/products/electron/', `GET ${GH_TAGS}`, `GET ${GH_COMMITS}`, 'POST /v1/querybatch', 'GET /v1/vulns/GHSA-aaaa-bbbb-cccc', 'GET /v1/vulns/GHSA-dddd-eeee-ffff'].sort(),
     );
     // What left the app: a generic client, no cookie / referrer / origin, and a body of names + versions only.
     for (const s of stub.seen) {
       expect(s.headers['user-agent']).toBe('update-check');
       for (const h of ['cookie', 'referer', 'origin', 'authorization']) expect(s.headers[h], h).toBeUndefined();
+    }
+    // GitHub: two plain GETs, nothing in them about this app (no id, no commit, no version).
+    for (const s of stub.seen.filter((x) => x.url.startsWith('/repos/'))) {
+      expect(s.method).toBe('GET');
+      expect(s.body).toBe('');
+      expect(s.headers.accept).toBe('application/vnd.github+json');
     }
     const post = stub.seen.find((s) => s.method === 'POST')!;
     const sent = JSON.parse(post.body);
@@ -225,6 +244,7 @@ test('offline: the launch check fails quietly; Settings says so', async ({ el })
   // The summary says what failed, half by half, in plain words.
   await expect(page.locator('[data-testid="updates-sum-electron"]')).toContainText('Not checked: endoflife.date failed (');
   await expect(page.locator('[data-testid="updates-sum-packages"]')).toContainText('Not checked: OSV.dev failed (');
+  await expect(page.locator('[data-testid="updates-sum-one"]')).toContainText('Not checked: GitHub failed (');
   await expect(page.locator('[data-testid="updates-summary"]')).toContainText('Findings from the last complete check are kept');
 });
 
@@ -253,7 +273,7 @@ test('"Check now" asks again although the last check is fresh; findings of versi
     expect(stub.seen).toEqual([]); // checked an hour ago: not due
 
     await page.locator('[data-testid="updates-check-now"]').click();
-    await expect.poll(() => stub.seen.length).toBe(2);
+    await expect.poll(() => stub.seen.length).toBe(4); // Electron, OSV, GitHub tags + commits
     await expect(page.locator('[data-testid="updates-check-now"]')).toBeEnabled();
     // Clean answer: only the newer major (info) — listed, but no shield.
     await expect(page.locator('[data-testid="updates-show"]')).toHaveText('Show findings (1)');
@@ -288,7 +308,7 @@ test('switch off: "Check now" still checks and shows what was checked; the autom
     await expect(page.locator('[data-setting="updates.check"]')).toHaveAttribute('aria-checked', 'false');
     await page.locator('[data-testid="updates-check-now"]').click();
     await expect(page.locator('[data-testid="updates-last-checked"]')).toContainText('1 finding');
-    expect(stub.seen.map((s) => `${s.method} ${s.url}`).sort()).toEqual(['GET /api/v1/products/electron/', 'POST /v1/querybatch', 'GET /v1/vulns/GHSA-aaaa-bbbb-cccc'].sort());
+    expect(stub.seen.map((s) => `${s.method} ${s.url}`).sort()).toEqual(['GET /api/v1/products/electron/', `GET ${GH_TAGS}`, `GET ${GH_COMMITS}`, 'POST /v1/querybatch', 'GET /v1/vulns/GHSA-aaaa-bbbb-cccc'].sort());
     for (const s of stub.seen) expect(s.headers['user-agent']).toBe('update-check');
     const sent = JSON.parse(stub.seen.find((s) => s.method === 'POST')!.body);
     expect(Object.keys(sent)).toEqual(['queries']);
@@ -306,7 +326,11 @@ test('switch off: "Check now" still checks and shows what was checked; the autom
     await expect(sum.locator('[data-testid="updates-sum-support"]')).toHaveAttribute('data-mark', 'ok');
     await expect(sum.locator('[data-testid="updates-sum-packages"]')).toContainText(`${n} packages checked against OSV.dev, 1 with known vulnerabilities`);
     await expect(sum.locator('[data-testid="updates-sum-packages"]')).toHaveAttribute('data-mark', 'high');
-    await expect(sum.locator('[data-testid="updates-sum-sources"]')).toContainText('endoflife.date (Electron releases) · OSV.dev (known vulnerabilities)');
+    await expect(sum.locator('[data-testid="updates-sum-sources"]')).toContainText('endoflife.date (Electron releases) · OSV.dev (known vulnerabilities) · GitHub (One releases and commits)');
+    // One on GitHub: this build, the newest release tag (= this version: up to date).
+    await expect(sum.locator('[data-testid="updates-sum-one"]')).toContainText(`${APP_VERSION} (this build`);
+    await expect(sum.locator('[data-testid="updates-sum-release"]')).toContainText(`v${APP_VERSION}: up to date`);
+    await expect(sum.locator('[data-testid="updates-sum-release"]')).toHaveAttribute('data-mark', 'ok');
     await expect(sum.locator('[data-testid="updates-sum-time"]')).toContainText('took');
     // Every package, collapsed until asked; the finding first; a filter.
     const rows = sum.locator('[data-testid="updates-package"]');
@@ -340,6 +364,60 @@ test('switch off: "Check now" still checks and shows what was checked; the autom
     await expect(second.page.locator('[data-testid="updates-sum-electron"]')).toContainText(`${version} (shipped)`);
     await second.page.waitForTimeout(1200);
     expect(stub.seen.length).toBe(before);
+  } finally {
+    await stub.close();
+  }
+});
+
+test('a newer One on GitHub: shield, row and link; the row is gone once GitHub has no newer release', async ({ el }) => {
+  const version = await versionOf(el);
+  const stub = await startStub(version);
+  const [maj, min, pat] = APP_VERSION.split('.').map(Number);
+  const newer = `${maj}.${min}.${pat + 1}`;
+  stub.release = newer;
+  try {
+    const { app, page } = await el.launch([el.ws], { env: { SEC_EDIT_TEST_UPDATE_API: stub.origin } });
+    await ready(page);
+    await expect(shield(page)).toHaveCount(0);
+    await openSettings(page);
+    // "Check now" works with the automatic check off.
+    await expect(page.locator('[data-setting="updates.check"]')).toHaveAttribute('aria-checked', 'false');
+    await page.locator('[data-testid="updates-check-now"]').click();
+    await expect(page.locator('[data-testid="updates-last-checked"]')).toContainText('1 finding');
+    await expect(page.locator('[data-testid="updates-sum-release"]')).toContainText(`v${newer}: a newer release is out`);
+    await expect(page.locator('[data-testid="updates-sum-release"]')).toHaveAttribute('data-mark', 'warn');
+    await page.keyboard.press('Escape');
+
+    // A release, not a security finding: orange shield, its own words.
+    await expect(shield(page)).toHaveText('1');
+    await expect(shield(page)).toHaveAttribute('data-level', 'warn');
+    await expect(shield(page)).toHaveAttribute('aria-label', 'A newer One is out on GitHub');
+    await shield(page).click();
+    const dialog = page.locator('[data-testid="updates-findings"]');
+    const row = dialog.locator('[data-testid="updates-row"][data-kind="app-update"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('New release');
+    await expect(row.locator('[data-testid="updates-pkg"]')).toHaveText('One');
+    await expect(row.locator('[data-testid="updates-version"]')).toHaveText(`${APP_VERSION} → ${newer}`);
+    await expect(dialog.locator('[data-testid="updates-todo-release"]')).toBeVisible();
+    await expect(dialog.locator('[data-testid="updates-todo"]')).toHaveCount(0); // nothing to rebuild for security
+    await app.evaluate(({ shell }) => {
+      (globalThis as any).__opened = [];
+      shell.openExternal = (async (u: string) => void (globalThis as any).__opened.push(u)) as typeof shell.openExternal;
+    });
+    await row.locator('[data-testid="updates-link"]').click();
+    await expect.poll(() => app.evaluate(() => (globalThis as any).__opened)).toEqual([`https://github.com/s-kerdel/One-Editor/releases/tag/v${newer}`]);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // GitHub has nothing newer any more (or this build was updated): the next check drops the row and the shield.
+    stub.release = null;
+    await openSettings(page);
+    await page.locator('[data-testid="updates-check-now"]').click();
+    await expect(page.locator('[data-testid="updates-sum-release"]')).toContainText(`v${APP_VERSION}: up to date`);
+    await page.keyboard.press('Escape');
+    await expect(shield(page)).toHaveCount(0);
+    expect((await status(page)).findings.some((f: { kind: string }) => f.kind === 'app-update')).toBe(false);
   } finally {
     await stub.close();
   }

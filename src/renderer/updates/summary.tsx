@@ -1,9 +1,10 @@
 // Settings → Security updates: what the last check looked at, line by line (lazy updates-ui chunk only).
 // Everything shown came from a reply or from update-check.json: rendered as text, never as markup. The only
-// links are the two fixed source pages and Finding.url (rebuilt by main from the advisory id / version).
+// links are the fixed source pages, Finding.url and the release page (rebuilt from a validated version).
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { EOL_PAGE, EOL_WARN_DAYS, OSV_PAGE, compareVersions, daysUntil, majorOf, type CheckSummary, type Finding, type PackageCheck } from '@shared/update-check';
+import { BRAND } from '@shared/brand';
+import { COMMITS_LISTED, COMMITS_PAGE, EOL_PAGE, EOL_WARN_DAYS, GITHUB_PAGE, OSV_PAGE, compareVersions, daysUntil, majorOf, releaseUrl, type CheckSummary, type Finding, type PackageCheck } from '@shared/update-check';
 
 export const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const SEVERITY_LABEL: Record<string, string> = { CRITICAL: 'Critical', HIGH: 'High', MODERATE: 'Moderate', LOW: 'Low', UNKNOWN: 'Severity unknown' };
@@ -11,6 +12,16 @@ export const SEVERITY_LABEL: Record<string, string> = { CRITICAL: 'Critical', HI
 type Mark = 'ok' | 'warn' | 'high' | 'unknown' | 'info' | 'none';
 const GLYPH: Record<Mark, string> = { ok: '✓', warn: '!', high: '!', unknown: '?', info: 'i', none: '' };
 const SAY: Record<Mark, string> = { ok: 'OK', warn: 'Warning', high: 'Problem', unknown: 'Unknown', info: 'Note', none: '' };
+
+/** A finding about One itself (GitHub), not about a package this build ships. */
+export const isApp = (f: Finding) => f.kind === 'app-update' || f.kind === 'app-commits';
+/** The shield's words: only releases → "update", only security → "security finding", both → neutral. */
+export function shieldText(alerts: Finding[]): string {
+  const n = alerts.length;
+  const apps = alerts.filter(isApp).length;
+  if (n && apps === n) return n === 1 ? `A newer ${BRAND} is out on GitHub` : `${n} updates for ${BRAND}`;
+  return `${n} ${apps ? 'update or security finding' : 'security finding'}${n === 1 ? '' : 's'} for this build`;
+}
 
 const secs = (ms: number) => (ms < 100 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -66,6 +77,51 @@ function Electron({ s, now }: { s: CheckSummary; now: number }) {
           Electron {e.newestMajor} (no hurry while {major} is supported)
         </Line>
       )}
+    </>
+  );
+}
+
+/** One on GitHub: this build, the newest release tag, and the newest commits against this build's own. */
+function GitHub({ s, open }: { s: CheckSummary; open: (url: string) => void }) {
+  const g = s.github;
+  if (!g) {
+    return (
+      <Line mark={s.githubError ? 'warn' : 'unknown'} label={BRAND} testid="updates-sum-one">
+        {s.githubError ? `Not checked: GitHub failed (${s.githubError}).` : 'Not looked at yet: click Check now to look for a newer release.'}
+      </Line>
+    );
+  }
+  const cmp = g.latest ? compareVersions(g.latest, g.version) : 0;
+  const commits: [Mark, ComponentChildren] = g.behind
+    ? ['info', <>{plural(g.behind, 'new commit')} on GitHub since this build (<button class="se-link-btn" title={COMMITS_PAGE} onClick={() => open(COMMITS_PAGE)}>see them</button>)</>]
+    : g.behind === 0
+      ? ['ok', 'This build has the newest commit']
+      : g.commit
+        ? ['unknown', `This build's commit is not among the newest ${COMMITS_LISTED} on GitHub (an older build, or not pushed yet)`]
+        : ['unknown', 'This build does not know its commit (a development build)'];
+  return (
+    <>
+      <Line mark={cmp > 0 ? 'warn' : 'ok'} label={BRAND} testid="updates-sum-one">
+        {g.version} (this build{g.commit ? `, commit ${g.commit.slice(0, 7)}` : ''})
+      </Line>
+      <Line mark={!g.latest ? 'unknown' : cmp > 0 ? 'warn' : 'ok'} label="Newest release" testid="updates-sum-release">
+        {g.latest ? (
+          <>
+            v{g.latest}: {cmp > 0 ? 'a newer release is out' : cmp === 0 ? 'up to date' : 'this build is newer (not released yet)'}
+            {cmp > 0 && (
+              <>
+                {' '}
+                (<button class="se-link-btn" title={releaseUrl(g.latest)} onClick={() => open(releaseUrl(g.latest!))}>open on GitHub</button>)
+              </>
+            )}
+          </>
+        ) : (
+          'no release tag on GitHub'
+        )}
+      </Line>
+      <Line mark={commits[0]} label="Commits" testid="updates-sum-commits">
+        {commits[1]}
+      </Line>
     </>
   );
 }
@@ -147,6 +203,7 @@ export function Summary({ s, findings, open, now = Date.now() }: { s: CheckSumma
   return (
     <div class="se-upd-summary" data-testid="updates-summary">
       <ul class="se-upd-lines">
+        <GitHub s={s} open={open} />
         <Electron s={s} now={now} />
         <Packages s={s} findings={findings} open={open} />
         <Line mark="none" label="Sources" testid="updates-sum-sources">
@@ -157,13 +214,17 @@ export function Summary({ s, findings, open, now = Date.now() }: { s: CheckSumma
           <button class="se-link-btn" title={OSV_PAGE} onClick={() => open(OSV_PAGE)}>
             OSV.dev
           </button>{' '}
-          (known vulnerabilities)
+          (known vulnerabilities) ·{' '}
+          <button class="se-link-btn" title={GITHUB_PAGE} onClick={() => open(GITHUB_PAGE)}>
+            GitHub
+          </button>{' '}
+          ({BRAND} releases and commits)
         </Line>
         <Line mark="none" label="Checked" testid="updates-sum-time">
           {when(s.at)}, took {secs(s.ms)}
         </Line>
       </ul>
-      {(s.electronError || s.packagesError) && <p class="se-upd-note">Findings from the last complete check are kept until a check works again.</p>}
+      {(s.electronError || s.packagesError || s.githubError) && <p class="se-upd-note">Findings from the last complete check are kept until a check works again.</p>}
     </div>
   );
 }

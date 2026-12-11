@@ -109,23 +109,28 @@ grep -n "keyword" docs/llm/09-reference*.md
 - Process explorer: `group` (from the page) is honoured only for a terminal's foreground job, never for One's own process group (`safeGroup`).
 - Not yet by absolute path: `osascript` (`backend/trash.ts`), `open` / `xdg-open` (`backend/service.ts`, `server/cli.ts`).
 
-## Outbound requests: one feature, two hosts
+## Outbound requests: one feature, three hosts
 
-- **Outbound requests: one feature, two hosts** (`main/update-check.ts`, "Security updates").
+- **Outbound requests: one feature, three hosts** (`main/update-check.ts`, "Security updates").
 - **Two triggers, one boolean from the page** (`check(manual)`, never a URL or host):
   - **"Check now"** (`manual: true`) always goes: the user clicked, no confirm dialog;
   - the **automatic** check (once after launch when visible, 7-day rule) needs the setting `updates.check` ("Check automatically every week", off by default). Main reads that setting itself and refuses without.
-- Accepted residual: a hijacked page could trigger a manual check; it sends only names + versions to the same two hosts, like any check.
-- `UPDATE_HOSTS` = `endoflife.date` + `api.osv.dev`. They are checked twice:
-  - in the service before every fetch (`isAllowedUpdateUrl`: https, exact host, default port);
-  - again by `webRequest` on its own in-memory session (`update-check` partition: no cookies, no cache, `User-Agent: update-check`, redirects are errors).
-- Sent: a GET with nothing, and names + versions from `shipped-deps.json` — never an id, a path, a setting.
+- Accepted residual: a hijacked page could trigger a manual check; it sends only names + versions to the same three hosts, like any check.
+- `UPDATE_HOSTS` = `endoflife.date` + `api.osv.dev` + `api.github.com`. They are checked twice:
+  - in the service before every fetch (`isAllowedUpdateUrl`: https, exact host, default port, no user info);
+  - again by `webRequest` on its own in-memory session (`update-check` partition: no cookies, no cache, `User-Agent: update-check`, redirects are errors: a renamed GitHub repository is a failed check, not a followed redirect).
+- Sent: GETs with nothing (Electron's release list; GitHub's tag list and newest-commit list of the project, two fixed paths built from the one constant `GITHUB_REPO` = package.json "repository"), and names + versions from `shipped-deps.json` to OSV — never an id, a path, a setting.
+- **The build's own version and commit are compared in main, never sent:** `shipped-deps.json` holds the commit of a packaged build (`stage.mjs` → `SEC_EDIT_BUILD_COMMIT`, validated hex 7–40, `-dirty` dropped); a dev build has none.
 - **Don't add a host**, a header or a field: every extra host learns the user's IP and what they run; a new source needs the user's decision first (ask the lead).
 - No timer: the renderer asks once after launch when visible (main applies the 7-day rule) and on "Check now"; failures stay quiet (`lastError` in Settings).
+- Three independent parts (Electron, OSV, GitHub): a failed part keeps its previous rows, the others update, and `lastChecked` moves only when all three worked.
+- GitHub replies are untrusted:
+  - a release is only a tag named `vX.Y.Z` (`newestReleaseTag`: no prerelease, no zero-padding, ≤ 4 digits each), a commit only a 40-char lowercase hex id (`commitsBehind`); nothing else of the reply is kept;
+  - the two links (`releaseUrl` = `github.com/<repo>/releases/tag/v<X.Y.Z>`, `COMMITS_PAGE`) are built from validated values; `parseStatus` accepts a GitHub link only on the two `app-*` kinds and only exactly as built (`linkOk`).
 - Advisory text is untrusted: rendered as text, links rebuilt from the id (`vulnUrl`) or built from the version (`releases.electronjs.org`);
-  - the summary (`UpdateStatus.summary`: Electron line, every package checked + its advisory count, timing, per-source error) is local only, cached in `update-check.json`, re-validated on read (`parseSummary`) and dropped when the build changes (`sameBuild`);
-  - its only links are the two fixed source pages (`EOL_PAGE`, `OSV_PAGE`).
-- Tests never use the real hosts: `SEC_EDIT_TEST_UPDATE_API=http://127.0.0.1:<port>` (test builds only; dropped when packaged) points both services at a local stub.
+  - the summary (`UpdateStatus.summary`: One / newest release / commits line, Electron line, every package checked + its advisory count, timing, per-source error) is local only, cached in `update-check.json`, re-validated on read (`parseSummary`) and dropped when the build changes (`sameBuild`: Electron, packages, One's version and commit);
+  - its only links are the three fixed source pages (`EOL_PAGE`, `OSV_PAGE`, `GITHUB_PAGE`) and the two GitHub pages above.
+- Tests never use the real hosts: `SEC_EDIT_TEST_UPDATE_API=http://127.0.0.1:<port>` (test builds only; dropped when packaged) points all three services at a local stub.
 
 ## One's own data folder is never served
 

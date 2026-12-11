@@ -380,7 +380,7 @@ function main() {
 
   // "Security updates" (Settings): nothing here runs until the renderer asks; the automatic check refuses
   // while the setting is off ("Check now" always goes). Requests go through a session of their own — in memory, no cookies, no cache,
-  // a generic User-Agent — and only to the two allowlisted hosts (tests: one local stub, SEC_EDIT_TEST only).
+  // a generic User-Agent — and only to the three allowlisted hosts (tests: one local stub, SEC_EDIT_TEST only).
   const updateStub = isTest && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SEC_EDIT_TEST_UPDATE_API ?? '') ? process.env.SEC_EDIT_TEST_UPDATE_API! : null;
   const updateUrlAllowed = (url: string) => (updateStub ? url.startsWith(`${updateStub}/`) : isAllowedUpdateUrl(url));
   let updateSession: Electron.Session | null = null;
@@ -399,8 +399,9 @@ function main() {
     // seen the change (the window's own save is on disk by then).
     isEnabled: async () => (await readJson<Partial<Settings> | null>(path.join(userData, 'settings.json'), null))?.['updates.check'] === true,
     electronVersion: process.versions.electron,
+    appVersion: app.getVersion(),
     shipped: () => readJson<unknown>(path.join(__dirname, 'shipped-deps.json'), null),
-    endpoints: updateStub ? { eol: updateStub, osv: updateStub } : UPDATE_ENDPOINTS,
+    endpoints: updateStub ? { eol: updateStub, osv: updateStub, github: updateStub } : UPDATE_ENDPOINTS,
     allow: updateUrlAllowed,
     fetch: updateFetch,
     readState: () => readJson<unknown>(updateFile, null),

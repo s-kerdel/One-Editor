@@ -32,7 +32,7 @@ export const SECTIONS: SectionDef[] = [
   // SettingsOverlay.tsx shows on/off, the shared folders, client setup and activity above the rows (src/renderer/mcp).
   { id: 'mcp', title: 'MCP server', icon: 'plug', blurb: 'Let AI apps (LM Studio, Codex CLI, Claude…) read the folders you share, through the Model Context Protocol.', desktopOnly: true },
   // SettingsOverlay.tsx shows the last check + "Check now" + what is sent above the row (src/renderer/updates).
-  { id: 'updates', title: 'Security updates', icon: 'shield', blurb: 'Tells you when this build needs a rebuild: a newer Electron patch, a known vulnerability, end of support.', desktopOnly: true },
+  { id: 'updates', title: 'Security updates', icon: 'shield', blurb: 'Tells you when this build needs a rebuild (a newer Electron patch, a known vulnerability, end of support) or when a newer One is out on GitHub.', desktopOnly: true },
   { id: 'shortcuts', title: 'Keyboard shortcuts', icon: 'keyboard' },
 ];
 
@@ -968,8 +968,8 @@ const defs: Draft[] = [
     key: 'updates.check',
     section: 'updates',
     label: 'Check automatically every week',
-    description: 'Checks once a week after launch. Off: nothing is sent unless you click Check now.',
-    keywords: ['security', 'update', 'electron', 'chromium', 'vulnerability', 'cve', 'patch', 'outdated', 'osv', 'privacy', 'network', 'automatic', 'weekly'],
+    description: 'Once a week after launch: security problems and a newer One. Off: only when you click Check now.',
+    keywords: ['security', 'update', 'electron', 'chromium', 'vulnerability', 'cve', 'patch', 'outdated', 'osv', 'privacy', 'network', 'automatic', 'weekly', 'github', 'release', 'new version', 'upgrade'],
     default: false,
     control: { type: 'toggle' },
     desktopOnly: true,

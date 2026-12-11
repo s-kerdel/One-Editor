@@ -20,7 +20,7 @@
 | Change how it behaves | [9. Settings](#9-settings) |
 | Open this folder in a web browser (phone, tablet, another PC) | [Browser mode](#browser-mode-web-server) |
 | Let an AI app (LM Studio, Codex CLI, Claude) read or edit my notes | [MCP server](#mcp-server-ai-apps) |
-| Know when One itself needs a security rebuild | [Security updates](#security-updates) |
+| Know when a newer One is out, or One needs a security rebuild | [Security updates](#security-updates) |
 | Put `{{host}}`, `{{user}}`… in commands | [10. Variables & targets](#10-variables--targets) |
 | Turn a pasted curl / JSON / log into a clean block | [11. Smart paste](#11-smart-paste) |
 | Fix a problem | [12. Troubleshooting](#12-troubleshooting) |
@@ -1433,14 +1433,25 @@ Small local model (8k context)? Keep the defaults or go lower. Big context (128k
 
 ### Security updates
 
-**One tells you when *this build* needs a rebuild.** Settings → **Security updates** → **Check now** (any time), or switch on **Check automatically every week** (off by default). Desktop app only.
+**One tells you when *this build* needs a rebuild, or when a newer One is out.** Settings → **Security updates** → **Check now** (any time), or switch on **Check automatically every week** (off by default). Desktop app only.
 
 | It checks | Where | You see |
 |---|---|---|
+| A **newer One release** (a new version tag on the project's GitHub page) | api.github.com | 🟠 |
+| **New commits** on GitHub since your build | api.github.com | listed only, no shield |
 | A **newer Electron patch** (= Chromium security fixes) | endoflife.date | 🟠 |
 | **End of support** for your Electron major (45 days ahead, or passed) | endoflife.date | 🟠 |
 | **Known vulnerabilities** in Electron and the libraries this build ships | api.osv.dev | 🔴 high / critical · 🟠 moderate / low |
 | A newer Electron major | endoflife.date | listed only, no shield |
+
+**A newer One is out**
+
+1. The shield shows a number (orange). Click it.
+2. The **One** row says *your version → the new version*. Click **On GitHub**.
+3. Download and install the new release. The row goes away once you run it.
+
+- **New commits** is only a note: they may not be in a release yet.
+- A build that is **not pushed yet** (or very old) says "not among the newest 30 on GitHub". That is not an error.
 
 **Reading the shield**
 
@@ -1454,11 +1465,14 @@ Small local model (8k context)? Keep the defaults or go lower. Big context (128k
 
 | Line | Shows | Mark |
 |---|---|---|
+| **One** | the version and commit of this build | ✓ / ! |
+| **Newest release** | newest version tag on GitHub, "up to date" or "a newer release is out" (+ link) | ✓ / ! / ? (no tag) |
+| **Commits** | "This build has the newest commit", or "*N* new commits" | ✓ / i / ? |
 | **Electron** | the version this build ships | ✓ / ! |
 | **Newest patch** | newest patch of that line, "up to date" or "a newer patch is out" | ✓ / ! / ? (not listed) |
 | **Support** | "Supported until *date* (*n* days left)", or "Ended" | ✓ / ! (45 days or less, or ended) |
 | **Packages** | "*N* packages checked against OSV.dev, *X* with known vulnerabilities" | ✓ / ! |
-| **Sources** / **Checked** | endoflife.date and OSV.dev (links), the time of the check and how long it took | |
+| **Sources** / **Checked** | endoflife.date, OSV.dev and GitHub (links), the time of the check and how long it took | |
 
 - **Show all *N* packages** → every package + version: **OK**, or the advisory, its severity and the fixed version. Problems first; type to filter.
 - A part that **failed** says so in plain words (e.g. *"Not checked: OSV.dev failed (No answer in time)"*).
@@ -1469,13 +1483,14 @@ Small local model (8k context)? Keep the defaults or go lower. Big context (128k
 - **Check now:** always, whether the switch is on or off. Nothing else changes.
 - **Check automatically every week** on: **once after launch**, only if the last check is **7 days** old (also right after you switch it on).
 - No background timer. Offline or an error: **nothing pops up**; Settings shows "Last check failed".
-- Palette: **"Security updates: Show findings"** / **"Security updates: Check now"**.
+- Palette: **"Security updates: Check for updates now"** / **"Security updates: Show findings and new releases"**.
 
 **What is sent** (nothing else: no ids, no file or folder names, no cookies)
 
 - **endoflife.date:** a plain request for the public list of Electron releases. Nothing about you or One.
 - **api.osv.dev:** the **names and versions** of Electron and the libraries in this build (the same for everyone on this version).
-- Both see your **IP address**, like any website.
+- **api.github.com:** a plain request for the public list of One's version tags and newest commits. Nothing about you or your build (your version is compared on your computer).
+- All three see your **IP address**, like any website.
 
 The last result (findings + what was checked) is kept in `update-check.json` in the app's data folder, so the shield and the summary are there at launch without a request. The **shield** shows the last check's problems, whether that check ran automatically or from **Check now**.
 
