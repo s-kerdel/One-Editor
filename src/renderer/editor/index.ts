@@ -6,7 +6,7 @@ import { EditorState, Compartment, EditorSelection, Prec, StateEffect, type Exte
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, rectangularSelection, highlightSpecialChars, placeholder, type Command } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, codeFolding, foldKeymap, indentUnit, getIndentUnit } from '@codemirror/language';
-import { search, searchKeymap, highlightSelectionMatches, setSearchQuery } from '@codemirror/search';
+import { searchKeymap, highlightSelectionMatches, setSearchQuery } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import type { Settings } from '@shared/api';
 import { isMarkdown } from '@shared/paths';
@@ -25,6 +25,7 @@ import { languageById, setFileAssociations } from '@shared/languages';
 
 export { detectIndent };
 import { searchHighlighter, setHighlightQuery, toSearchQuery, highlightQueryField } from './search-highlight';
+import { inFileSearch } from './search-literal';
 import { icon } from './widgets';
 import { installEditorIntegration, completionHost } from './integration';
 import { registerEditorCommands } from './palette';
@@ -208,7 +209,7 @@ export function createEditor(parent: HTMLElement): EditorController {
     indentOnInput(),
     syntaxTheme,
     chromeTheme,
-    search({ top: true }),
+    inFileSearch(),
     searchHighlighter,
     rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey && e.button === 0 }),
     EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),

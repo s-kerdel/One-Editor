@@ -22,7 +22,8 @@ export const highlightQueryField = StateField.define<SearchQuery | null>({
 
 export function toSearchQuery(q: HighlightQuery | null): SearchQuery | null {
   if (!q || !q.search) return null;
-  const sq = new SearchQuery({ search: q.search, caseSensitive: !!q.caseSensitive, regexp: !!q.regexp, wholeWord: !!q.wholeWord });
+  // Plain text is searched as typed: CodeMirror would read a `\n` in it as a line break (see ./search-literal).
+  const sq = new SearchQuery({ search: q.search, caseSensitive: !!q.caseSensitive, regexp: !!q.regexp, wholeWord: !!q.wholeWord, literal: !q.regexp });
   return sq.valid ? sq : null;
 }
 

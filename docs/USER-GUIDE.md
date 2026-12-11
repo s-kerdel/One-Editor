@@ -598,6 +598,8 @@ Narrow it down only when you need to:
 
 With regex on, the replacement understands `$1`, `$<name>`, `\n`, and `\U` `\L` for case.
 
+**Text with `\n` in it (JSON, Python, …):** with regex **off**, what you type is exactly what is searched and replaced. `\n` finds the two characters `\` and `n`; leave the replacement empty to remove them. The same goes for **Find / replace in this file** (`Ctrl+F` / `Ctrl+H`). Tick **regex** only when you mean a line break: `\n` is the line break, `\\n` the two characters.
+
 ### Quick open prefixes
 
 | Type in `Ctrl+P` | Mode |

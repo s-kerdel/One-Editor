@@ -121,6 +121,7 @@ No hit after these = **no precedent. STOP AND ASK.**
 | git timeout text | `GIT_TIMEOUT_TEXT`, `unavailableText()` | `src/shared/git.ts`, `src/renderer/git/ui.tsx` |
 | search / definitions / headings | `searchClient` (`start()`, `definitions()`, `progress`) | `src/renderer/search/client.ts` |
 | open search panel / palette | `openSearch`, `openPalette`; `app.openSearch?.(query)` | `src/renderer/search/index.tsx` |
+| in-file Find / Replace panel (Ctrl+F / Ctrl+H) | `inFileSearch()` - never `search({ top: true })`: plain mode must stay literal (`\n` = the two characters) | `src/renderer/editor/search-literal.ts` |
 | go to definition / find usages | `goToDefinitionAt`, `findUsagesAt` | `src/renderer/editor/gotodef.ts` |
 | parse / resolve `[[wikilinks]]` | `parseWikiLink`, `findWikiLinks`, `resolveWikiTarget` | `src/shared/wikilinks.ts` |
 | follow a wikilink | `app.openLink?.(target, fromPath)` | `src/renderer/app/app.ts` |

@@ -37,6 +37,38 @@ describe('replace', () => {
     expect(applyEdits(md, planReplace('a.md', md, 'npm test in:code', {}, 'pnpm test').edits)).toBe('run `pnpm test` then npm test\n');
   });
 
+  // JSON / Python strings hold the two characters `\` + `n`: a plain search for them must not mean "line break".
+  describe('backslash-n as text', () => {
+    const src = '{"msg": "line1\\nline2\\n", "n": 1}\nprint("a\\nb")\n';
+
+    it('plain (literal) mode removes the two characters and keeps the real line breaks', () => {
+      const p = planReplace('a.json', src, '\\n', {}, '');
+      expect(p.error).toBeUndefined();
+      expect(p.edits).toHaveLength(3);
+      expect(applyEdits(src, p.edits)).toBe('{"msg": "line1line2", "n": 1}\nprint("ab")\n');
+    });
+
+    it('plain mode inserts a replacement `\\n` verbatim (no newline, no regex expansion)', () => {
+      const p = planReplace('a.json', src, 'line1', {}, 'x\\ny');
+      expect(applyEdits(src, p.edits)).toBe('{"msg": "x\\ny\\nline2\\n", "n": 1}\nprint("a\\nb")\n');
+    });
+
+    it('regex mode: `\\\\n` is the text, `\\n` is the line break', () => {
+      expect(applyEdits(src, planReplace('a.json', src, '\\\\n', { regex: true }, '').edits)).toBe('{"msg": "line1line2", "n": 1}\nprint("ab")\n');
+      expect(applyEdits(src, planReplace('a.json', src, '\\n', { regex: true }, ' ').edits)).toBe('{"msg": "line1\\nline2\\n", "n": 1} print("a\\nb") ');
+    });
+
+    it('regex mode: replacement `\\\\n` writes the two characters, `\\n` a line break', () => {
+      expect(applyEdits('a,b', planReplace('a.txt', 'a,b', ',', { regex: true }, '\\\\n').edits)).toBe('a\\nb');
+      expect(applyEdits('a,b', planReplace('a.txt', 'a,b', ',', { regex: true }, '\\n').edits)).toBe('a\nb');
+    });
+
+    it('whole-word and case options do not change what the text means', () => {
+      const p = planReplace('a.py', 'x = "a\\nb"', '\\n', { caseSensitive: true, wholeWord: false }, '');
+      expect(applyEdits('x = "a\\nb"', p.edits)).toBe('x = "ab"');
+    });
+  });
+
   it('preview shows deletions and insertions per range', () => {
     expect(previewLine('a foo b foo', [{ start: 2, end: 5 }, { start: 8, end: 11 }], 'foo', {}, 'X')).toEqual([
       { text: 'a ', kind: 'keep' },

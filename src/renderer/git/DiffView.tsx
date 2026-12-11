@@ -11,13 +11,14 @@ import type { GitHunk } from '@shared/git';
 import { Annotation, ChangeSet, Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, highlightSpecialChars, keymap, lineNumbers, type Command } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
-import { search, searchKeymap, searchPanelOpen } from '@codemirror/search';
+import { searchKeymap, searchPanelOpen } from '@codemirror/search';
 import { indentUnit } from '@codemirror/language';
 import { MergeView, diff, getChunks, getOriginalDoc, goToNextChunk, goToPreviousChunk, originalDocChangeEffect, unifiedMergeView, updateOriginalDoc, type Change } from '@codemirror/merge';
 import { basename, dirname, isMarkdown } from '@shared/paths';
 import { addGlobalKeyFilter } from '../app/commands';
 import { chromeTheme, syntaxTheme } from '../editor/theme';
 import { detectIndent, loadLanguage } from '../editor/code';
+import { inFileSearch } from '../editor/search-literal';
 import { diffLines, diffStats } from './line-diff';
 import { hunksToChanges } from './compare-diff';
 import { hunkBars, setHunkBars } from './hunk-bars';
@@ -286,7 +287,7 @@ export function DiffView(p: DiffViewProps) {
     /** An editor that IS a workspace file's document. */
     const editing = (which: 'a' | 'b', w: WorkingCopy, text: string, label: string): Extension => [
       history(),
-      search({ top: true }),
+      inFileSearch(),
       EditorState.tabSize.of(4),
       indentUnit.of(detectIndent(text)),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
