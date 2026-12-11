@@ -185,9 +185,19 @@ export function TabBar({ end }: { end?: ComponentChildren }) {
             </div>
           );
         })}
-        {/* New scratch tab (memory only; needs a folder to save into later). */}
+        {/* New scratch tab (memory only; needs a folder to save into later). Right-click: the extension picker, like "New note". */}
         {app.workspace.value && (
-          <button class="se-width-btn se-tab-new" aria-label="New scratch tab" title={`New scratch tab (${prettyKey('Mod-Alt-n')})`} onClick={() => void runCommand('file.newScratch')}>
+          <button
+            class="se-width-btn se-tab-new"
+            aria-label="New scratch tab"
+            title={`New scratch tab (${prettyKey('Mod-Alt-n')}) · right-click for other file types`}
+            onClick={() => void runCommand('file.newScratch')}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const anchor = e.currentTarget; // gone once the handler returns
+              void popups().then((m) => m.openNewFilePicker('', anchor, true));
+            }}
+          >
             <Icon name="plus" size={15} />
           </button>
         )}

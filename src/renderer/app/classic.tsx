@@ -6,7 +6,7 @@ import { Icon, PanelIcon } from './icons';
 import './classic.css';
 import { persistSession } from './documents';
 import { runCommand, prettyKey } from './commands';
-import { newNote, startCreate } from './fileops';
+import { currentFolder, newNote, popups, startCreate } from './fileops';
 import { collapseAll } from './FileTree';
 import { openWorkspaceMenu, panelMenu, ZenButton } from './Shelf';
 import { PANEL_KEYS, menuPanels } from './ui';
@@ -66,7 +66,18 @@ export function ClassicFilesHead({ ws }: { ws: WorkspaceInfo }) {
         <Icon name="chevronDown" size={12} class="se-classic-ws-caret" />
       </button>
       <span class="se-panel-actions">
-        <button class="se-icon-btn" title="New note (Ctrl+N)" aria-label="New note" onClick={() => newNote()}>
+        {/* Left-click: a note (one tap, like Ctrl+N); right-click: the "New file …" extension picker, as in the shelf style. */}
+        <button
+          class="se-icon-btn"
+          title="New note (Ctrl+N) · right-click for other file types"
+          aria-label="New note"
+          onClick={() => newNote()}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            const anchor = e.currentTarget; // gone once the handler returns
+            void popups().then((m) => m.openNewFilePicker(currentFolder(), anchor));
+          }}
+        >
           <Icon name="filePlus" size={15} />
         </button>
         <button class="se-icon-btn" title="New folder" aria-label="New folder" onClick={() => startCreate('dir')}>

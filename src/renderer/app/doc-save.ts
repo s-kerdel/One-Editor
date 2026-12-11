@@ -85,8 +85,9 @@ export async function saveAll(): Promise<boolean> {
 // ---- scratch tabs (memory only, see @shared/external) --------------------------------------------
 let scratchNo = 0; // never reused in this window: a closed scratch's id stays dead (history, language choice)
 
-export async function newScratch(): Promise<void> {
-  const path = `${SCRATCH_PREFIX}untitled-${++scratchNo}.md`;
+/** `ext` (".json") picks the language, icon and tab label; anything that is not a plain extension stays Markdown. */
+export async function newScratch(ext = '.md'): Promise<void> {
+  const path = `${SCRATCH_PREFIX}untitled-${++scratchNo}${/^\.[\w-]{1,24}$/.test(ext) ? ext : '.md'}`;
   // saved '' = an empty scratch is not dirty and closes without a question.
   app.docs.set(path, { path, saved: '', content: '', mtime: 0, eol: 'lf', dirty: signal(false) });
   await openFile(path);

@@ -29,7 +29,7 @@ import { app } from '../../../src/renderer/app/app';
 import * as ui from '../../../src/renderer/app/ui';
 import { autosaveTimers, closeTabs, markEditorReady, markSessionUnrestored, newScratch, noteEdited, openFile, restoreSession, save, saveAll, sessionSnapshot } from '../../../src/renderer/app/documents';
 import { confirmUnsaved, scratchQuestion } from '../../../src/renderer/app/doc-save';
-import { tabMenu, writeScratch } from '../../../src/renderer/app/Popups';
+import { openNewFilePicker, saveScratchAsNow, tabMenu, writeScratch } from '../../../src/renderer/app/Popups';
 import { findNode } from '../../../src/renderer/app/tree-model';
 
 describe('scratch tab', () => {
@@ -177,5 +177,67 @@ describe('scratch tab', () => {
     const id = await scratch('x');
     const labels = tabMenu(id).map((i) => i.label).filter(Boolean);
     expect(labels).toEqual(['Close', 'Close others', 'Close to the right', 'Close all', 'Save as…']);
+  });
+
+  describe('with an extension (right-click on the tab strip’s +)', () => {
+    /** The project's files, as the picker counts extensions (app.files comes from the tree). */
+    const withFiles = (...names: string[]) => {
+      app.tree.value = { name: 'notes', path: '', kind: 'dir', children: [{ name: 'notes', path: 'notes', kind: 'dir', children: [] }, ...names.map(file)] };
+    };
+    it('the extension picks the file type; anything that is not a plain extension stays Markdown', async () => {
+      await newScratch('.json');
+      const json = app.activePath.value!;
+      expect(json).toMatch(/^::scratch:\/untitled-\d+\.json$/);
+      expect(ui.isMarkdownView(json)).toBe(false);
+      expect(app.docs.get(json)!.dirty.value).toBe(false);
+      for (const bad of ['', 'json', '.', '..', '.a/b', '../x', '.a b', '.\\x', `.${'x'.repeat(30)}`]) {
+        await newScratch(bad);
+        expect(app.activePath.value, JSON.stringify(bad)).toMatch(/^::scratch:\/untitled-\d+\.md$/);
+      }
+      expect(app.tabs.value.every((t) => isScratchPath(t.path))).toBe(true);
+      expect(calls).toEqual([]); // memory only: still nothing created anywhere
+    });
+
+    it('Save As keeps the type: no extension typed → the scratch’s own; the suggestion starts from it', async () => {
+      const id = await newScratch('.json').then(() => app.activePath.value!);
+      noteEdited(id, '{}');
+      const saving = saveScratchAsNow(id);
+      await vi.waitFor(() => expect(ui.dialog.value).not.toBeNull());
+      expect(ui.dialog.value!.input?.value).toMatch(/^untitled-\d+\.json$/);
+      ui.dialog.value!.resolve({ value: 'ok', input: 'notes/data' });
+      expect(await saving).toBe(true);
+      expect(calls[0]).toBe('createFile notes/data.json ""');
+      expect(app.tabs.value.map((t) => t.path)).toEqual(['notes/data.json']);
+    });
+
+    it('the picker (scratch) lists the project’s extensions first and opens a scratch of the chosen type, no file', async () => {
+      withFiles('a.php', 'b.php', 'c.ts', 'n.md', 'o.md');
+      openNewFilePicker('', null, true);
+      const p = ui.picker.value!;
+      expect(p.title).toBe('New scratch tab');
+      expect(p.items.slice(0, 2).map((i) => i.label)).toEqual(['.php', '.ts']); // by count; notes never rank
+      expect(p.items[0].detail).toBe('2 files in this project');
+      expect(p.items.map((i) => i.label)).not.toContain('.md');
+      await p.items.find((i) => i.label === '.json')!.run();
+      await vi.waitFor(() => expect(app.activePath.value).toMatch(/^::scratch:\/untitled-\d+\.json$/));
+      expect(calls).toEqual([]);
+    });
+
+    it('the same picker without `scratch` still creates a real file in the folder', async () => {
+      withFiles('a.php');
+      const opened: string[] = [];
+      const real = app.openFile;
+      app.openFile = (async (p: string) => void opened.push(p)) as never; // the window's own openFile is not wired in this test
+      try {
+        openNewFilePicker('notes', null);
+        const p = ui.picker.value!;
+        expect(p.title).toBe('New file');
+        await p.items.find((i) => i.label === '.json')!.run();
+        expect(calls[0]).toBe('createFile notes/untitled-1.json ""');
+        expect(opened).toEqual(['notes/untitled-1.json']);
+      } finally {
+        app.openFile = real;
+      }
+    });
   });
 });

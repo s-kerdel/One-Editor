@@ -158,3 +158,43 @@ test('Save As: spaces around a path segment are trimmed and another extension dr
   await expect(page.locator('.se-tab.active')).toHaveAttribute('data-path', 'notes/scratch-out.md');
   await expect(lang).toHaveText('Markdown');
 });
+
+test('right-click on + asks for the file type (extension picker, like "New note"): a memory-only tab of that type', async ({ page, ws }) => {
+  await ws.open(page);
+  const diskBefore = await diskFiles(ws.root);
+  const picker = page.getByTestId('picker');
+
+  // Left-click is unchanged: Markdown, no question.
+  await page.locator('.se-tab-new').click();
+  await expect(tab(page, 'untitled-1.md')).toHaveClass(/active/);
+  await expect(picker).toHaveCount(0);
+
+  // Right-click: the picker, hanging off the +; Escape closes it and makes nothing.
+  await page.locator('.se-tab-new').click({ button: 'right' });
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveAttribute('aria-label', 'New scratch tab');
+  await expect(picker.locator('.se-picker-item', { hasText: '.md' })).toHaveCount(0); // notes: the plain +
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator('.se-tab[data-path^="::scratch:"]')).toHaveCount(1);
+
+  // Pick a type by typing: a JSON scratch tab, highlighted as JSON, nothing in the tree or on disk.
+  await page.locator('.se-tab-new').click({ button: 'right' });
+  await expect(picker.locator('input')).toBeFocused(); // the chunk loads on demand: type only once it is up
+  await page.keyboard.type('json');
+  await page.keyboard.press('Enter');
+  await expect(tab(page, 'untitled-2.json')).toHaveClass(/active/);
+  await expect(page.locator('.se-tab.active')).toHaveAttribute('data-path', '::scratch:/untitled-2.json');
+  await expect(page.getByTestId('language')).toHaveText('JSON');
+  await typeInEditor(page, '{"a": "x\\ny"}');
+  await expect.poll(() => content(page)).toBe('{"a": "x\\ny"}');
+  await expect(page.locator('.se-tree-row', { hasText: 'untitled-' })).toHaveCount(0);
+  expect(await diskFiles(ws.root)).toEqual(diskBefore);
+
+  // Save As suggests the same type and keeps it when none is typed.
+  await page.keyboard.press('Control+s');
+  await expect(dialog(page).locator('input')).toHaveValue(/^untitled-\d+\.json$/);
+  await dialog(page).locator('input').fill('notes/typed');
+  await dialogBtn(page, 'Save').click();
+  await expect.poll(() => ws.read('notes/typed.json').catch(() => null)).toContain('"a"');
+});

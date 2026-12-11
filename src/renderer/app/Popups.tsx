@@ -11,7 +11,7 @@ import './icon-pack'; // menu / toast icons the first screen doesn't draw (copy,
 import './overlays.css'; // dialogs, picker
 import './popups.css'; // tab switcher, drop overlay, toasts: not needed before this chunk
 import { prettyKey } from './commands';
-import { closeTabs, openWorkspace, persistSession, refreshTree, save } from './documents';
+import { closeTabs, newScratch, openWorkspace, persistSession, refreshTree, save } from './documents';
 import { SCRATCH_PREFIX, isScratchPath } from '@shared/external';
 import { runCommand } from './commands';
 import { updateSettings, currentWidth, WIDTHS } from './settings';
@@ -215,7 +215,7 @@ export async function saveScratchAsNow(id: string): Promise<boolean> {
   if (!app.docs.has(id) || !isScratchPath(id)) return false;
   if (!app.workspace.value) return (app.toast('Open a folder first', 'info'), false);
   const lang = languageById(ui.languageOverrides.value[id] ?? '');
-  let value = uniqueName(currentFolder(), 'untitled', lang?.extensions[0] ?? '.md');
+  let value = uniqueName(currentFolder(), 'untitled', lang?.extensions[0] ?? (extname(id) || '.md')); // a .json scratch suggests .json
   for (;;) {
     const typed = await ui.promptDialog(`Save ${basename(id)} as (path in this folder)`, value, 'notes/name.md', 'Save');
     if (!typed) return false;
@@ -844,16 +844,18 @@ const NEW_FILE_EXTS = ['.json', '.jsonc', '.yaml', '.toml', '.ts', '.js', '.html
 // Note extensions never rank in the top-5: "New note" already covers them (mirrors RESERVED in shared/associations.ts).
 const NOTE_EXTS = new Set(['.md', '.markdown', '.mdx']);
 
-/** The "New file …" picker: this project's top-5 extensions (with counts) above a general list. */
-export function openNewFilePicker(folder: string, anchor?: Element | null) {
+/** The "New file …" picker: this project's top-5 extensions (with counts) above a general list.
+ *  `scratch`: the tab strip's "+" (memory-only tab) asks the same question; nothing is created on disk. */
+export function openNewFilePicker(folder: string, anchor?: Element | null, scratch = false) {
   const top = topExtensions(app.files.value, 5, NOTE_EXTS);
   const general = NEW_FILE_EXTS.filter((ext) => !top.some((t) => t.ext === ext));
+  const make = (ext: string) => (scratch ? newScratch(ext) : newFile(folder, ext));
   ui.picker.value = {
-    title: 'New file',
+    title: scratch ? 'New scratch tab' : 'New file',
     anchor,
     items: [
-      ...top.map((t) => ({ label: t.ext, detail: `${t.count} ${t.count === 1 ? 'file' : 'files'} in this project`, run: () => void newFile(folder, t.ext) })),
-      ...general.map((ext, i) => ({ label: ext, detail: languageForPath(`x${ext}`)?.name, separator: i === 0 && top.length > 0, run: () => void newFile(folder, ext) })),
+      ...top.map((t) => ({ label: t.ext, detail: `${t.count} ${t.count === 1 ? 'file' : 'files'} in this project`, run: () => make(t.ext) })),
+      ...general.map((ext, i) => ({ label: ext, detail: languageForPath(`x${ext}`)?.name, separator: i === 0 && top.length > 0, run: () => make(ext) })),
     ],
   };
 }

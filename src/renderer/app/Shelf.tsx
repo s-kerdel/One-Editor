@@ -103,7 +103,11 @@ function ShelfFoot() {
       <button
         class="se-new-note"
         onClick={() => newNote()}
-        onContextMenu={(e) => void popups().then((m) => m.openNewFilePicker(currentFolder(), e.currentTarget))}
+        onContextMenu={(e) => {
+          e.preventDefault(); // browser mode: no native menu on top of the picker
+          const anchor = e.currentTarget; // gone once the handler returns (the chunk may still be loading)
+          void popups().then((m) => m.openNewFilePicker(currentFolder(), anchor));
+        }}
         disabled={!app.workspace.value}
         title={`New note (${prettyKey('Mod-n')}) · right-click for other file types`}
       >

@@ -201,8 +201,8 @@ export const saveAll = (): Promise<boolean> => actions.load().then((m) => m.save
 const confirmUnsaved = (paths: string[]): Promise<boolean> => actions.load().then((m) => m.confirmUnsaved(paths));
 export const closeTabs = (paths: string[], opts: { skipConfirm?: boolean } = {}): Promise<void> => actions.load().then((m) => m.closeTabs(paths, opts));
 const closeTab = (path: string) => closeTabs([path]);
-/** A new scratch tab: an empty Markdown document in memory only (see @shared/external). */
-export const newScratch = (): Promise<void> => actions.load().then((m) => m.newScratch());
+/** A new scratch tab: an empty document in memory only, Markdown unless `ext` says otherwise (see @shared/external). */
+export const newScratch = (ext?: string): Promise<void> => actions.load().then((m) => m.newScratch(ext));
 
 // ---- conflicts (non-blocking: banner in the editor, never a modal) -----------------------------
 export function setConflict(path: string, disk: string, mtime: number) {
