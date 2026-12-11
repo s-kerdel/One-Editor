@@ -386,7 +386,7 @@ test('a newer One on GitHub: shield, row and link; the row is gone once GitHub h
     await expect(page.locator('[data-testid="updates-last-checked"]')).toContainText('1 finding');
     await expect(page.locator('[data-testid="updates-sum-release"]')).toContainText(`v${newer}: a newer release is out`);
     await expect(page.locator('[data-testid="updates-sum-release"]')).toHaveAttribute('data-mark', 'warn');
-    await page.keyboard.press('Escape');
+    await page.locator('[aria-label="Close settings"]').click(); // Escape is lost: Check now disables itself and focus leaves the dialog
 
     // A release, not a security finding: orange shield, its own words.
     await expect(shield(page)).toHaveText('1');
@@ -415,7 +415,7 @@ test('a newer One on GitHub: shield, row and link; the row is gone once GitHub h
     await openSettings(page);
     await page.locator('[data-testid="updates-check-now"]').click();
     await expect(page.locator('[data-testid="updates-sum-release"]')).toContainText(`v${APP_VERSION}: up to date`);
-    await page.keyboard.press('Escape');
+    await page.locator('[aria-label="Close settings"]').click(); // Escape is lost: Check now disables itself and focus leaves the dialog
     await expect(shield(page)).toHaveCount(0);
     expect((await status(page)).findings.some((f: { kind: string }) => f.kind === 'app-update')).toBe(false);
   } finally {
