@@ -11,7 +11,7 @@ import { basename, dirname } from '@shared/paths';
 import { app } from '../app/app';
 import * as ui from '../app/ui';
 import { FileIcon, FolderIcon, Icon } from '../app/icons';
-import { prettyKey } from '../app/commands';
+import { prettyKey, runCommand } from '../app/commands';
 import { revealInTree } from '../app/fileops';
 import { installGit } from './index';
 import type { GitStore } from './store';
@@ -92,7 +92,8 @@ function Row({ s, e, group, check, onCheck }: { s: GitStore; e: GitEntry; group:
       <Icon name={icon} size={13} />
     </button>
   );
-  const openFile = () => (e.state !== 'deleted' && !e.dir ? void app.openFile(e.path) : e.dir ? revealInTree(e.path) : undefined);
+  // A conflicted file opens on its first conflict (the editor's own command; nothing happens when the file has none).
+  const openFile = () => (e.state !== 'deleted' && !e.dir ? void app.openFile(e.path).then(() => group === 'conflicts' && runCommand('editor.firstConflict')) : e.dir ? revealInTree(e.path) : undefined);
   /** Something in the working copy to throw away (a fully staged file has nothing: untick it first). */
   const discardable = group === 'changes' && (e.unstaged || e.state === 'untracked');
   return (

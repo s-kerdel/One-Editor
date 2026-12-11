@@ -1,7 +1,7 @@
 # 09 - Reference: git
 
 > **WHEN TO READ THIS:** you touch git status, the diff view, staging, the trust gate or a git timeout.
-> **WHAT YOU GET:** when git runs, the timeout / Retry contract, one way into a diff, editing in the diff view, the trust gate.
+> **WHAT YOU GET:** when git runs, the timeout / Retry contract, one way into a diff, merge conflicts in the editor, editing in the diff view, the trust gate.
 > **NEXT FILE:** `09-reference-terminal.md`
 
 **Do not read this file whole.** Find your keyword, then read only that section:
@@ -42,6 +42,17 @@ grep -n "keyword" docs/llm/09-reference*.md
   - It serves "Diff with last commit" (menus, palette, status bar) **and** a click on a Source control row, so both show the same commit boxes.
   - A new entry point calls it, never `openDiffWithHead` / `showDiff` directly (those are the plain view underneath).
 - The box style is `git/check.css`, imported by the pane and the diff view (separate chunks).
+
+## Merge conflicts in the editor
+
+- **`git/conflicts.ts`** (editor chunk, part of `gitEditor()` in `gutter.ts`; no own chunk, nothing at startup): a `StateField` holds the blocks (`findConflicts`) and their decorations; a file without markers costs one line scan when it opens, then only the edited lines (`touchesMarker`).
+  - **Per block**, buttons on the `<<<<<<<` line: Accept current / incoming / both / **Edit manually** (drops the markers, keeps both texts, cursor at their start; nothing selected: a key typed would wipe both sides). Each is one undo step (`isolateHistory`, user event `git.resolve`).
+  - **The bar** (`showPanel`, only while blocks exist): count, "Conflict N of M", Previous / Next, Accept all current / incoming (one transaction = one undo step). Read-only editors keep navigation, the editing buttons are disabled.
+  - **Navigation** wraps (`conflictTarget`): inside a block it goes to the neighbour block, outside to the nearest one. It puts the cursor on the `<<<<<<<` line and centres it.
+- **Keys:** `F8` / `Shift-F8` are CodeMirror-local (the extension's own keymap, they fall through when the file has no block). Palette commands (`editor.nextConflict` … `editor.acceptAllIncoming`, category "Merge conflict") are registered in `editor/palette.ts`; their `when` is an O(1) read of the field. Do not call `findConflicts` from a `when`.
+- **Source control:** a click on a row of the "Merge conflicts" group opens the file and runs `editor.firstConflict` (hidden command) so it lands on the first block.
+- The state field is what the bar, the widgets and the commands read: do not re-scan the document elsewhere. Do not add a second class `.incoming` / `.current` button (`tests/e2e/git.spec.ts` clicks `.se-git-cf-btn.incoming`); the bar's buttons are `.se-git-cfbar-btn`.
+- Tests: `tests/unit/git/conflicts.test.ts` (helpers + a real view), `tests/e2e/git-conflicts.spec.ts` (a real conflicted merge).
 
 ## Editing in the diff view
 

@@ -17,6 +17,7 @@ import { pastePlainText } from './paste';
 import { openPropertiesEditor } from './properties';
 import { focusToolbar } from './toolbar';
 import { findUsagesAt, goToDefinitionAt } from './gotodef';
+import { acceptAll, acceptAtCursor, conflictCount, firstConflict, nextConflict, previousConflict } from '../git/conflicts';
 
 export interface PaletteContext {
   view: () => EditorView | null;
@@ -49,6 +50,12 @@ export function registerEditorCommands(ctx: PaletteContext) {
   const md = () => ctx.isMarkdown();
   const any = () => !!ctx.view();
   const code = () => !!ctx.view() && !ctx.isMarkdown();
+  // Merge conflicts: only while the open file has <<<<<<< blocks (an O(1) read of the conflict state).
+  const conflicts = () => {
+    const v = ctx.view();
+    return !!v && conflictCount(v.state) > 0;
+  };
+  const MERGE: Partial<Command> = { category: 'Merge conflict', when: conflicts, keywords: ['git', 'merge', 'conflict', 'resolve', 'markers'] };
   const cmd = (id: string, title: string, run: () => void, opts: Partial<Command> = {}): Command => ({ id: `editor.${id}`, title, when: md, run, ...opts });
 
   const cmds: Command[] = [
@@ -103,6 +110,16 @@ export function registerEditorCommands(ctx: PaletteContext) {
     // Alt-Left / Alt-Right are Go back / Go forward (global, like VS Code): CodeMirror's syntax moves stay reachable here.
     cmd('cursorSyntaxLeft', 'Editor: Move cursor to syntax node start', runOn(cursorSyntaxLeft), { when: any, keywords: ['bracket', 'block', 'previous'] }),
     cmd('cursorSyntaxRight', 'Editor: Move cursor to syntax node end', runOn(cursorSyntaxRight), { when: any, keywords: ['bracket', 'block', 'next'] }),
+    // Merge conflicts (../git/conflicts, which binds F8 / Shift-F8 itself).
+    cmd('nextConflict', 'Next conflict', runOn(nextConflict), { ...MERGE, displayKeys: ['F8'] }),
+    cmd('previousConflict', 'Previous conflict', runOn(previousConflict), { ...MERGE, displayKeys: ['Shift-F8'] }),
+    cmd('acceptCurrent', 'Accept current at cursor', runOn((v) => acceptAtCursor(v, 'current')), MERGE),
+    cmd('acceptIncoming', 'Accept incoming at cursor', runOn((v) => acceptAtCursor(v, 'incoming')), MERGE),
+    cmd('acceptBoth', 'Accept both at cursor', runOn((v) => acceptAtCursor(v, 'both')), MERGE),
+    cmd('acceptAllCurrent', 'Accept all current', runOn((v) => acceptAll(v, 'current')), MERGE),
+    cmd('acceptAllIncoming', 'Accept all incoming', runOn((v) => acceptAll(v, 'incoming')), MERGE),
+    // Source control opens a conflicted file with this one.
+    cmd('firstConflict', 'Go to first conflict', runOn(firstConflict), { ...MERGE, hidden: true }),
   ];
   off = registerCommands(cmds);
 }

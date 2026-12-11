@@ -995,9 +995,15 @@ Each profile has a coloured badge: **blue** PowerShell · **grey** Command Promp
 
 ### Merge conflicts
 
-1. Conflicted files sit at the top under **Merge conflicts**. Click one to open it.
-2. In the editor each conflict is **coloured** with buttons: **Accept current · Accept incoming · Accept both**. Or just edit the text.
-3. **✓ Mark resolved** on the file. Then **Commit merge**.
+1. Conflicted files sit at the top under **Merge conflicts**. Click one: it opens on the **first conflict**.
+2. A bar on top shows **how many** conflicts are left. **Next ›** / **‹ Previous** (or **F8** / **Shift+F8**) jump between them and wrap around.
+3. On each conflict pick: **Accept current · Accept incoming · Accept both · Edit manually**.
+   **Edit manually** removes the markers and keeps both texts, with the cursor at their start, so you can trim or rewrite them.
+4. Many conflicts, same answer? Use **Accept all current** or **Accept all incoming** in the bar. One **Ctrl+Z** undoes it.
+5. Or just edit the text yourself. The bar counts along.
+6. **✓ Mark resolved** on the file. Then **Commit merge**.
+
+The same actions are in the command palette under **Merge conflict**.
 
 ### Compare two texts
 

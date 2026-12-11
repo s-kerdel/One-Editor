@@ -68,3 +68,12 @@
 .se-git-cf-btn { border: 0; padding: 0 6px; border-radius: var(--radius-sm); background: transparent; color: var(--accent); font: inherit; font-size: 11.5px; line-height: 1.5; cursor: pointer; }
 .se-git-cf-btn:hover:not(:disabled) { background: var(--accent-soft); }
 .se-git-cf-btn:disabled { display: none; }
+.se-git-cf-btn.manual { color: var(--text-muted); }
+/* The bar on top while the file has conflict blocks. */
+.cm-panel.se-git-cfbar { display: flex; align-items: center; gap: 6px; padding: 3px 12px; background: color-mix(in srgb, var(--git-conflicted, var(--ft-orange)) 12%, var(--bg-elev)); font-size: 12.5px; }
+.se-git-cfbar-count { font-weight: 600; }
+.se-git-cfbar-pos { color: var(--text-muted); margin-right: 6px; }
+.se-git-cfbar-sp { flex: 1; }
+.se-git-cfbar-btn { border: 1px solid var(--border); padding: 1px 8px; border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; line-height: 1.5; cursor: pointer; }
+.se-git-cfbar-btn:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.se-git-cfbar-btn:disabled { display: none; }
