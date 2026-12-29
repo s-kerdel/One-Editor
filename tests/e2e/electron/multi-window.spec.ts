@@ -115,7 +115,6 @@ test('Ctrl+Shift+N opens a start screen that lists it; a folder switches this wi
   expect(await roots(app)).toEqual(['', el.ws].sort());
 
   // Empty window: a recent folder opens in place.
-  await fresh.locator('.se-tab-close').first().click(); // the blank tab: the start screen is behind it
   await fresh.locator('.se-recent-item', { hasText: 'gamma' }).click();
   await expect.poll(() => rootOf(fresh)).toBe(c);
   expect(await windowCount(app)).toBe(2);

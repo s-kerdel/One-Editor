@@ -623,6 +623,7 @@ function main() {
       pickFolder: async () => picked(await openDialog(parent(), { properties: ['openDirectory', 'createDirectory'] })),
       pickFile: async () => picked(await openDialog(parent(), { properties: ['openFile'] })),
       externalFiles: true,
+      startBlank: () => get().first,
       pickNewFile: async (name) => {
         const suggested = path.join(app.getPath('documents'), name);
         const stub = isTest ? process.env.SEC_EDIT_TEST_SAVE_PATH : undefined;

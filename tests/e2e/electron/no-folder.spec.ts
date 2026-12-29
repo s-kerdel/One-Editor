@@ -21,7 +21,7 @@ test('a note on its own shows the picture beside it; the blank tab is not left b
   await fsp.writeFile(path.join(dir, 'n.md'), 'text\n\n![pic](pic.svg)\n');
   const { page } = await el.launch([path.join(dir, 'n.md')]);
   await expect(page.locator('.se-tab')).toHaveCount(1);
-  await expect.poll(() => page.locator('.cm-content img').first().evaluate((i: HTMLImageElement) => i.naturalWidth).catch(() => 0)).toBe(12);
+  await expect.poll(() => page.locator('.se-image img').evaluate((i: HTMLImageElement) => i.naturalWidth).catch(() => 0)).toBe(12);
 });
 
 test('a picture on its own opens without a folder', async ({ el }) => {

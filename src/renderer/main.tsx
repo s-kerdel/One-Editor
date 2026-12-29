@@ -108,8 +108,8 @@ async function boot() {
     await restoreSession(b.session, true);
   }
   if (b.openRequests.length) await openAbsolutePaths(b.openRequests);
-  // Desktop with nothing to show: an empty tab to type in (the start screen is one Ctrl+W away).
-  else if (!b.workspace && app.backend.kind === 'electron') await openStartBlank();
+  // Launched with nothing to show: an empty tab to type in (the start screen is one Ctrl+W away).
+  else if (!b.workspace && b.startBlank) await openStartBlank();
   app.ready.value = true;
   document.documentElement.dataset.ready = 'true';
   mark('ready');
