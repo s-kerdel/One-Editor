@@ -84,3 +84,11 @@ export const test = base.extend<{ el: ElectronFixture }>({
 });
 
 export { expect, fs, path };
+
+/** This app's own clipboard (main process): the X clipboard is one for all parallel workers on the display. */
+export const privateClipboard = (app: import('@playwright/test').ElectronApplication) =>
+  app.evaluate(({ clipboard }) => {
+    let text = '';
+    clipboard.writeText = async (t: string) => void (text = t);
+    clipboard.readText = async () => text;
+  });

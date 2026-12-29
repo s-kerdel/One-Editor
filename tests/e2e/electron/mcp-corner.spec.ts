@@ -5,7 +5,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { test, expect, fs, path } from './fixture';
+import { test, expect, fs, path, privateClipboard } from './fixture';
 
 const clipboardText = (app: ElectronApplication) => app.evaluate(({ clipboard }) => clipboard.readText());
 const copiedServer = async (app: ElectronApplication) => JSON.parse(await clipboardText(app)).mcpServers.one as { command: string; args: string[]; env: Record<string, string> };
@@ -27,6 +27,7 @@ test('MCP icon: on → muted; a live session → green + pulse on a call; sessio
   fs.mkdirSync(shared, { recursive: true });
   fs.writeFileSync(path.join(shared, 'hello.md'), '# Hello\n');
   const { page, app } = await el.launch([el.ws], { env: { SEC_EDIT_TEST_MCP_CONFIRM: 'allow', SEC_EDIT_TEST_MCP_FOLDER: shared } });
+  await privateClipboard(app);
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
   await page.waitForFunction(() => !!(window as any).__secEditWebServer, null, { timeout: 15000 }); // the corner's chunk is in
 

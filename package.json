@@ -21,6 +21,7 @@
     "test:e2e": "playwright test",
     "test:quick": "tsc --noEmit -p . && vitest run && playwright test --project functional --no-deps",
     "test:all": "npm run typecheck && vitest run && playwright test",
+    "test:release": "npm run typecheck && vitest run && npm run build && SEC_EDIT_PERF=1 playwright test && SEC_EDIT_PERF=1 playwright test -c playwright.electron.config.ts",
     "stage": "node scripts/stage.mjs",
     "package:win": "node scripts/package.mjs win32",
     "package:linux": "node scripts/package.mjs linux",

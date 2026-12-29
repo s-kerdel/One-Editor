@@ -21,6 +21,10 @@ async function openNote(page: Page, p: string) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
+/** The page's own copy call, kept here: the X clipboard is one for all parallel workers on the display. */
+const catchCopies = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => void (navigator.clipboard.writeText = async (t: string) => void ((window as any).__copied = t)));
+
 test('secrets live in the encrypted vault, never in a file; copy gets the value; it survives a restart', async ({ el }) => {
   seed(el.ws);
   let { app, page } = await el.launch();
@@ -45,8 +49,9 @@ test('secrets live in the encrypted vault, never in a file; copy gets the value;
   expect(fs.readFileSync(path.join(el.ws, 'project-a/db.md'), 'utf8')).toBe(NOTE);
 
   // Copy resolves the secret for real; the preview / export path masks it.
+  await catchCopies(page);
   await page.locator('.se-cb-header .se-cb-copy').first().click();
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`mysql -h db01.corp.local -p${SECRET}`);
+  await expect.poll(() => page.evaluate(() => (window as any).__copied)).toBe(`mysql -h db01.corp.local -p${SECRET}`);
   const exported = await page.evaluate(() => (window as any).__secEdit.variables.renderHook('project-a/db.md', { export: true })('pw {{db_pass}}', null));
   expect(exported).toBe('pw ••••');
   // The renderer never logs it.
@@ -58,8 +63,9 @@ test('secrets live in the encrypted vault, never in a file; copy gets the value;
   page.on('console', (m) => logs.push(m.text()));
   await openNote(page, 'project-a/db.md');
   await expect(page.locator('.cm-content .se-var[data-var="db_pass"]').first()).toHaveText('••••');
+  await catchCopies(page);
   await page.locator('.se-cb-header .se-cb-copy').first().click();
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`mysql -h db01.corp.local -p${SECRET}`);
+  await expect.poll(() => page.evaluate(() => (window as any).__copied)).toBe(`mysql -h db01.corp.local -p${SECRET}`);
   // Alt + hover reveals it (fetched from the vault on demand).
   const chip2 = page.locator('.cm-content .se-var[data-var="db_pass"]').first();
   await chip2.hover();

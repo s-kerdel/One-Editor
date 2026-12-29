@@ -19,6 +19,11 @@ export const TIMING_SPECS = /(?:^|[\\/])(?:perf(?:-[^\\/]*)?|[^\\/]*-perf)\.spec
  *  (`npx playwright test tests/e2e/perf-responsive.spec.ts`) runs just that, without the dependency. */
 export const FULL_RUN = !process.argv.slice(2).some((a) => /\.spec\.ts(?::\d+)*$/.test(a) || /(?:^|\/)tests\/e2e(?:\/|$)/.test(a) || /^(?:-g|--grep(?:-invert)?|--last-failed|--only-changed)(?:=|$)/.test(a));
 
+/** The timing specs run for a release (SEC_EDIT_PERF=1), by name, or with `--project timing`; a normal
+ *  run keeps only the startup budget (perf.spec.ts): the one everyday changes break. */
+export const PERF_RUN = !FULL_RUN || !!process.env.SEC_EDIT_PERF || process.argv.some((a) => /(?:^|=)timing$/.test(a));
+export const STARTUP_SPEC = /(?:^|[\\/])perf\.spec\.ts$/;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: /.*\.spec\.ts$/,
@@ -27,7 +32,7 @@ export default defineConfig({
   timeout: 30000,
   expect: { timeout: 7000 },
   fullyParallel: true,
-  workers: 4,
+  workers: 8,
   reporter: [['list']],
   use: {
     browserName: 'chromium',
@@ -39,6 +44,6 @@ export default defineConfig({
     { name: 'functional', testIgnore: [/electron\/.*/, TIMING_SPECS], teardown: FULL_RUN ? 'timing' : undefined },
     // Timing specs: after the functional project (its teardown, so one failure there never skips them), a single worker, a longer timeout (machine load can
     // slow the pointer / page round trips they count; it never loosens what they assert).
-    { name: 'timing', testMatch: TIMING_SPECS, workers: 1, fullyParallel: false, timeout: 90_000 },
+    { name: 'timing', testMatch: PERF_RUN ? TIMING_SPECS : STARTUP_SPEC, workers: 1, fullyParallel: false, timeout: 90_000 },
   ],
 });

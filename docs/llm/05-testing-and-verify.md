@@ -4,7 +4,7 @@
 > **WHAT YOU GET:** the FAST LOOP table (fastest command per change), which test type to pick, what "done" means, and the failing-test checklist.
 > **NEXT FILE:** `06-setup-and-debugging.md` (if a command fails)
 
-**Quicker full check** (user / lead): `npm run test:quick` leaves out the timing specs (about half of a full browser run). A release runs everything.
+**Speed specs** run only for a release (`npm run test:release`, or `SEC_EDIT_PERF=1`) and when chasing a slowdown (by name, or `--project timing`). A normal run keeps the startup check (`perf.spec.ts`, desktop `perf-startup.spec.ts`). Before a commit: `npm run test:quick` (no desktop tests, no speed specs).
 
 ## FAST LOOP (use this first)
 

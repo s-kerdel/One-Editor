@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { test, expect, fs, path } from './fixture';
+import { test, expect, fs, path, privateClipboard } from './fixture';
 import { MCP_WRITES_ENABLED } from '../../../src/shared/mcp';
 
 const TOKEN = /one_[A-Za-z0-9_-]{43}/;
@@ -30,6 +30,7 @@ test('on (asks first), share a folder (dialog), allow writes (asks), setup snipp
   fs.mkdirSync(shared, { recursive: true });
   fs.writeFileSync(path.join(shared, 'hello.md'), '# Hello\n\nfrom the shared folder');
   const { page, app } = await el.launch([el.ws], { env: { SEC_EDIT_TEST_MCP_CONFIRM: 'allow', SEC_EDIT_TEST_MCP_FOLDER: shared } });
+  await privateClipboard(app);
   await openMcpSettings(page);
   const file = () => JSON.parse(fs.readFileSync(path.join(el.userData, 'mcp.json'), 'utf8'));
 
@@ -104,8 +105,10 @@ test('on (asks first), share a folder (dialog), allow writes (asks), setup snipp
     expect(read.content.map((c: any) => c.text).join('\n')).toContain('from the shared folder');
 
     // The call shows up under Recent activity.
-    await page.locator('[data-testid="mcp-activity-refresh"]').click();
-    await expect(page.locator('[data-testid="mcp-activity"]')).toContainText('read_file');
+    await expect(async () => {
+      await page.locator('[data-testid="mcp-activity-refresh"]').click();
+      await expect(page.locator('[data-testid="mcp-activity"]')).toContainText('read_file', { timeout: 1000 });
+    }).toPass();
     await expect(page.locator('[data-testid="mcp-activity"]')).toContainText('First app'); // the token's name
 
     // Back to read-only needs no dialog; revoking the token (asks first) ends the running server.
@@ -196,6 +199,7 @@ test('Recent activity: Revert undoes an AI edit; with undo copies switched off a
   fs.mkdirSync(shared, { recursive: true });
   fs.writeFileSync(path.join(shared, 'n.md'), 'original\n');
   const { page, app } = await el.launch([el.ws], { env: { SEC_EDIT_TEST_MCP_CONFIRM: 'allow', SEC_EDIT_TEST_MCP_FOLDER: shared, SEC_EDIT_TRASH_DIR: path.join(el.tmp, 'trash') } });
+  await privateClipboard(app);
   await openMcpSettings(page);
   await page.locator('[data-testid="mcp-enable"]').click();
   await expect(page.locator('[data-testid="mcp-token"]')).toHaveCount(1);
@@ -210,8 +214,10 @@ test('Recent activity: Revert undoes an AI edit; with undo copies switched off a
   try {
     expect(((await client.callTool({ name: 'append_file', arguments: { path: 'n.md', content: 'ai line' } })) as any).isError).toBeFalsy();
     expect(fs.readFileSync(path.join(shared, 'n.md'), 'utf8')).toBe('original\nai line\n');
-    await page.locator('[data-testid="mcp-activity-refresh"]').click();
-    await expect(rows.first()).toContainText('append_file');
+    await expect(async () => {
+      await page.locator('[data-testid="mcp-activity-refresh"]').click();
+      await expect(rows.first()).toContainText('append_file', { timeout: 1000 });
+    }).toPass();
     await rows.first().locator('[data-testid="mcp-revert"]').click();
     await expect.poll(() => fs.readFileSync(path.join(shared, 'n.md'), 'utf8')).toBe('original\n');
     await expect(page.locator('[data-testid="mcp-reverted"]')).toHaveCount(1);
@@ -223,8 +229,10 @@ test('Recent activity: Revert undoes an AI edit; with undo copies switched off a
     await expect(page.locator('[data-testid="mcp-undo-days"]')).toBeDisabled();
     await page.waitForTimeout(600);
     expect(((await client.callTool({ name: 'append_file', arguments: { path: 'n.md', content: 'no undo' } })) as any).isError).toBeFalsy();
-    await page.locator('[data-testid="mcp-activity-refresh"]').click();
-    await expect(rows.first()).toContainText('append_file');
+    await expect(async () => {
+      await page.locator('[data-testid="mcp-activity-refresh"]').click();
+      await expect(rows.first()).toContainText('append_file', { timeout: 1000 });
+    }).toPass();
     await expect(rows.first().locator('[data-testid="mcp-revert"]')).toHaveCount(0);
     // A page cannot switch grants through settings: main drops mcp.* grant keys (the limits stay settable).
     const saved = await page.evaluate(() => (window as any).secEditBridge.invoke('saveSettings', [{ 'mcp.journal': true, 'mcp.allowCode': true, 'mcp.maxResults': 7 }]));
@@ -242,6 +250,7 @@ test('M10: a setup copied before (`<exe> <…>/dist/mcp/cli.mjs --stdio`) still 
   fs.mkdirSync(shared, { recursive: true });
   fs.writeFileSync(path.join(shared, 'hello.md'), '# Hello');
   const { page, app } = await el.launch([el.ws], { env: { SEC_EDIT_TEST_MCP_CONFIRM: 'allow', SEC_EDIT_TEST_MCP_FOLDER: shared } });
+  await privateClipboard(app);
   await openMcpSettings(page);
   await page.locator('[data-testid="mcp-enable"]').click();
   await page.locator('[data-testid="mcp-add-folder"]').click();

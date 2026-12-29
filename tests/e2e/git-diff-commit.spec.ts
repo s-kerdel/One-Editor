@@ -126,7 +126,8 @@ test.describe('Diff with last commit: the commit boxes', () => {
     const diff = await fromTree(page, 'README.md');
     await expect(diff.getByTestId('git-diff-empty')).toContainText('No changes since the last commit');
     await expect(diff.locator('.se-git-diff-include')).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await diff.getByRole('button', { name: 'Close' }).click(); // Escape needs the dialog's focus, which may come later
+    await expect(diff).toHaveCount(0);
     await page.locator('.se-tree-row[data-path="new.md"]').click({ button: 'right' });
     await expect(page.locator('.se-menu')).toBeVisible();
     await expect(page.locator('.se-menu-item', { hasText: 'Diff with last commit' })).toHaveCount(0);

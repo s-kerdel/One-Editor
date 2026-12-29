@@ -94,7 +94,7 @@ Typecheck takes ~1.6 s. Fastest command per change + the failing-test checklist:
 
 ## Do not run
 
-`npx vitest run` (no path) - `npx playwright test` (no path) - `npm run test:all` - `npm install` -
+`npx vitest run` (no path) - `npx playwright test` (no path) - `npm run test:all` - `npm run test:release` - `npm install` -
 `npm run iteration` (its version bump differs from the real tags: ask first) - `npm run package:*` - any `git` command that writes.
 
 ## Index: every file in `docs/llm/`
