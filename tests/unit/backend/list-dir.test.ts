@@ -33,9 +33,14 @@ describe('Workspace.listDir', () => {
     expect(ws.filePaths()).toHaveLength(3);
   });
 
-  it('refuses a path outside the folder', async () => {
+  it('never lists above the folder', async () => {
     dir = await tmpRoot('listdir-out');
-    ws = new Workspace(dir, { debounceMs: 10 });
-    await expect(ws.listDir('../')).rejects.toThrow();
+    await fsp.mkdir(path.join(dir, 'root'));
+    await fsp.writeFile(path.join(dir, 'outside.md'), 'x');
+    ws = new Workspace(path.join(dir, 'root'), { debounceMs: 10 });
+    for (const p of ['..', '../', 'a/../..']) {
+      const got = await ws.listDir(p).then((n) => n.children!.map((c) => c.name), () => []);
+      expect(got, p).toEqual([]);
+    }
   });
 });

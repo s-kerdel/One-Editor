@@ -25,6 +25,11 @@ test('a real mouse drag moves a file from one folder to another', async ({ el })
   await x.move(...from);
   await x.down();
   for (let i = 1; i <= 12; i++) await x.move(Math.round(from[0] + ((to[0] - from[0]) * i) / 12), Math.round(from[1] + ((to[1] - from[1]) * i) / 12));
+  // A hand rests over the target before letting go: the page must have answered the last dragover.
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(100);
+    await x.move(to[0] + (i % 2) * 3, to[1]);
+  }
   await x.up();
   await expect.poll(() => fs.existsSync(path.join(el.ws, 'code', 'kubernetes.md'))).toBe(true);
   expect(fs.existsSync(path.join(el.ws, 'notes', 'kubernetes.md'))).toBe(false);

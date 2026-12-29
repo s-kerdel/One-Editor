@@ -105,7 +105,7 @@ async function boot() {
     app.tree.value = tree;
     app.events.emit('tree:changed', tree);
     app.events.emit('workspace:opened', b.workspace);
-    await restoreSession(b.session);
+    await restoreSession(b.session, true);
   }
   if (b.openRequests.length) await openAbsolutePaths(b.openRequests);
   app.ready.value = true;

@@ -320,7 +320,8 @@ export function applySessionLayout(s: SessionState | null) {
   });
 }
 
-export async function restoreSession(s: SessionState | null) {
+/** `keepOpen`: at launch, tabs opened while a big folder was still loading stay (and stay in front). */
+export async function restoreSession(s: SessionState | null, keepOpen = false) {
   folderState = {};
   for (const k of FOLDER_KEYS) if (s?.[k] !== undefined) (folderState as Record<string, unknown>)[k] = s[k];
   folderSeeded = true;
@@ -328,7 +329,7 @@ export async function restoreSession(s: SessionState | null) {
   applySessionLayout(s);
   // Folders and files opened while the tree was still loading stay open.
   if (openedMeanwhile.length) ui.expanded.value = new Set([...ui.expanded.peek(), ...openedMeanwhile]);
-  const early = app.tabs.peek();
+  const early = keepOpen ? app.tabs.peek() : [];
   if (s && early.length) {
     const files = new Set(app.files.value);
     const have = new Set(early.map((t) => t.path));
