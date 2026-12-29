@@ -4,6 +4,8 @@
 > **WHAT YOU GET:** the FAST LOOP table (fastest command per change), which test type to pick, what "done" means, and the failing-test checklist.
 > **NEXT FILE:** `06-setup-and-debugging.md` (if a command fails)
 
+**Quicker full check** (user / lead): `npm run test:quick` leaves out the timing specs (about half of a full browser run). A release runs everything.
+
 ## FAST LOOP (use this first)
 
 **Pick your row. Run that one command. Then `npx tsc --noEmit -p .`.** Durations measured on the dev machine, 2026-11-23.

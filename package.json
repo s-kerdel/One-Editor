@@ -19,6 +19,7 @@
     "test:e2e:file": "node scripts/e2e-file.mjs",
     "trace:summary": "node scripts/trace-summary.mjs",
     "test:e2e": "playwright test",
+    "test:quick": "tsc --noEmit -p . && vitest run && playwright test --project functional --no-deps",
     "test:all": "npm run typecheck && vitest run && playwright test",
     "stage": "node scripts/stage.mjs",
     "package:win": "node scripts/package.mjs win32",

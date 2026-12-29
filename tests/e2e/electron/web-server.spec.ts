@@ -131,7 +131,7 @@ test('quitting the app ends the server process (no orphan)', async ({ el }) => {
   expect(alive(pid)).toBe(true);
   await app.close();
   await expect.poll(() => alive(pid), { timeout: 10000 }).toBe(false);
-  expect(await refused(origin)).toBe(true);
+  await expect.poll(() => refused(origin)).toBe(true); // the port may outlive the process by a moment
 });
 
 test('a crashed app leaves no server behind either (the child notices the closed IPC channel)', async ({ el }) => {

@@ -53,7 +53,12 @@ export function applySettingsToDom(s: Settings) {
   app.backend?.setZoom?.(zoom);
 }
 
+/** Saves still on their way; counts local changes (settings-sync must not apply what was read before one). */
+let writing: Promise<unknown> = Promise.resolve();
+export let settingsGeneration = 0;
+
 export function updateSettings(patch: Partial<Settings>, debounceMs = 0) {
+  settingsGeneration++;
   const next = { ...app.settings.value, ...patch } as Settings;
   app.settings.value = next;
   applySettingsToDom(next);
@@ -65,12 +70,17 @@ export function updateSettings(patch: Partial<Settings>, debounceMs = 0) {
   saveTimer = setTimeout(() => void flushSettings(), debounceMs);
 }
 
-export async function flushSettings() {
+/** Sends what is pending (at once: a closing page must not wait) and resolves when every save has landed. */
+export function flushSettings(): Promise<unknown> {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   const patch = pending;
   pending = {};
-  if (!Object.keys(patch).length) return;
+  if (Object.keys(patch).length) writing = Promise.all([writing, save(patch)]);
+  return writing;
+}
+
+async function save(patch: Partial<Settings>) {
   try {
     await app.backend.saveSettings(patch);
     if ('excludeGlobs' in patch || 'showHiddenFiles' in patch) await refreshTree();

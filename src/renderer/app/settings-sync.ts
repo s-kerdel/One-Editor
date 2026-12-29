@@ -4,7 +4,7 @@
 // browser mode a named `settings` event on the existing event stream (platform's __secEditEvents).
 import type { Settings } from '@shared/api';
 import { app } from './app';
-import { applySettingsToDom, flushSettings } from './settings';
+import { applySettingsToDom, flushSettings, settingsGeneration } from './settings';
 import { refreshTree } from './documents';
 
 /** Settings that change what the indexers read (same list as SettingsOverlay.tsx). */
@@ -42,8 +42,15 @@ function resync(): Promise<void> {
 /** The backend holds the merged truth; apply what differs from ours. */
 export async function resyncSettings(): Promise<void> {
   // Our own unsaved change goes first: it is written after the other one, so it wins (and is not reverted here).
-  await flushSettings();
-  const fresh = (await app.backend.getSettings()) as Record<string, unknown>;
+  // Also saves already sent: a read that overtakes one would put the old value back. A change made while reading
+  // makes the answer stale: read again.
+  let fresh: Record<string, unknown>;
+  let seen: number;
+  do {
+    await flushSettings();
+    seen = settingsGeneration;
+    fresh = (await app.backend.getSettings()) as Record<string, unknown>;
+  } while (seen !== settingsGeneration);
   const cur = app.settings.value as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const k of new Set([...Object.keys(cur), ...Object.keys(fresh)])) if (JSON.stringify(cur[k] ?? null) !== JSON.stringify(fresh[k] ?? null)) patch[k] = fresh[k];

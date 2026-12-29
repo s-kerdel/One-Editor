@@ -148,8 +148,12 @@ test('combined: zen (tree peek) + git colours off + one folder colour = a calm t
   // Toggling the colours in zen applies at once (the palette hands focus back to the text: peek again).
   await runFromPalette(page, 'toggle git colours in file tree');
   await expect.poll(async () => ((await saved(ws)) as any)['git.treeColors']).toBe(false);
-  if (!(await page.locator('.se-zen-peek').count())) await peekTree();
-  await expect(page.locator(MARKS)).toHaveCount(0);
+  // The peek closes a moment after the palette does: open it again until it stays.
+  await expect(async () => {
+    if (!(await page.locator('.se-zen-peek').count())) await page.locator('.se-zen-strip [data-panel="files"]').click();
+    await expect(page.locator('.se-zen-peek .se-tree-row').first()).toBeVisible({ timeout: 1000 });
+    await expect(page.locator(MARKS)).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
   expect(new Set(await folderColours(page)).size).toBe(1);
   // Leaving zen keeps the colour choice; zen again keeps it too.
   await page.keyboard.press('Control+Alt+z');

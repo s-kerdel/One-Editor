@@ -294,12 +294,10 @@ test('[[Note# completes headings and # completes tags', async ({ page, ws }) => 
   await page.keyboard.type('\nSee [[README#Com');
   const heading = page.locator('.cm-tooltip-autocomplete li', { hasText: 'Commands' });
   await expect(heading).toBeVisible();
-  await page.waitForTimeout(150);
-  await page.keyboard.press('Enter');
+  // Clicked, not Enter: CodeMirror ignores Enter for a moment each time the list is rebuilt (a newline then).
+  await heading.click();
   await page.keyboard.type(' and #ide');
-  await expect(page.locator('.cm-tooltip-autocomplete li', { hasText: 'idea' })).toBeVisible();
-  await page.waitForTimeout(150);
-  await page.keyboard.press('Enter');
+  await page.locator('.cm-tooltip-autocomplete li', { hasText: 'idea' }).click();
   const content = await page.evaluate(() => (window as any).__secEdit.editor.getContent());
   expect(content).toContain('See [[README#Commands]] and #idea');
 });

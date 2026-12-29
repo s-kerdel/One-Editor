@@ -205,6 +205,8 @@ test('off by default: no automatic request, no shield; switch on → check → s
     await expect.poll(() => first.app.evaluate(() => (globalThis as any).__opened)).toEqual(['https://osv.dev/vulnerability/GHSA-aaaa-bbbb-cccc']);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+    // The next launch is "not due" only once this check is on disk as complete.
+    await expect.poll(() => JSON.parse(fs.readFileSync(path.join(el.userData, 'update-check.json'), 'utf8')).lastChecked).toBeTruthy();
     await first.app.close();
 
     // Next launch: the shield comes from the cache; the check is not due, so nothing is requested.

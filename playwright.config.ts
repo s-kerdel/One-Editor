@@ -15,7 +15,7 @@ mkdirSync(process.env.TMPDIR, { recursive: true });
  *  one at a time, so the suite itself never competes with what they measure. */
 export const TIMING_SPECS = /(?:^|[\\/])(?:perf(?:-[^\\/]*)?|[^\\/]*-perf)\.spec\.ts$/;
 
-/** Full run (no spec files named): timing specs wait for the functional project. Naming a spec file
+/** Full run (no spec files named): timing specs run after the functional project. Naming a spec file
  *  (`npx playwright test tests/e2e/perf-responsive.spec.ts`) runs just that, without the dependency. */
 export const FULL_RUN = !process.argv.slice(2).some((a) => /\.spec\.ts(?::\d+)*$/.test(a) || /(?:^|\/)tests\/e2e(?:\/|$)/.test(a) || /^(?:-g|--grep(?:-invert)?|--last-failed|--only-changed)(?:=|$)/.test(a));
 
@@ -36,9 +36,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'functional', testIgnore: [/electron\/.*/, TIMING_SPECS] },
-    // Timing specs: after the functional project, a single worker, a longer timeout (machine load can
+    { name: 'functional', testIgnore: [/electron\/.*/, TIMING_SPECS], teardown: FULL_RUN ? 'timing' : undefined },
+    // Timing specs: after the functional project (its teardown, so one failure there never skips them), a single worker, a longer timeout (machine load can
     // slow the pointer / page round trips they count; it never loosens what they assert).
-    { name: 'timing', testMatch: TIMING_SPECS, dependencies: FULL_RUN ? ['functional'] : [], workers: 1, fullyParallel: false, timeout: 90_000 },
+    { name: 'timing', testMatch: TIMING_SPECS, workers: 1, fullyParallel: false, timeout: 90_000 },
   ],
 });

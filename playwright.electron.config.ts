@@ -27,7 +27,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: process.env.SEC_EDIT_PW_OUTPUT || '.tmp/electron-results',
   projects: [
-    { name: 'functional', testIgnore: TIMING_SPECS },
-    { name: 'timing', testMatch: TIMING_SPECS, dependencies: FULL_RUN ? ['functional'] : [], workers: 1, fullyParallel: false, timeout: 120_000 },
+    { name: 'functional', testIgnore: TIMING_SPECS, teardown: FULL_RUN ? 'timing' : undefined },
+    { name: 'timing', testMatch: TIMING_SPECS, workers: 1, fullyParallel: false, timeout: 120_000 },
   ],
 });
