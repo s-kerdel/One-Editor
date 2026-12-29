@@ -240,6 +240,9 @@ export interface BackendApi {
   listTree(path?: RelPath): Promise<TreeNode>;
   /** One folder's entries (subfolders `partial`): for showing a big folder before `listTree` answers. */
   listDir(path?: RelPath): Promise<TreeNode>;
+  /** Desktop, "Save as" with no folder open: the user picks the place in the system dialog; returns the new
+   *  external file's id (shared/external.ts), null when cancelled. */
+  saveNewFile(name: string, content: string): Promise<string | null>;
   /**
    * `maxBytes`: fail with ETOOBIG instead of reading a bigger file (a cheap existence / size probe).
    * `asText`: the user asked to see a file `decode()` calls binary: its bytes come back as best-effort
@@ -357,6 +360,7 @@ export const RPC_METHODS = [
   'resolvePath',
   'listTree',
   'listDir',
+  'saveNewFile',
   'readFile',
   'writeFile',
   'createFile',

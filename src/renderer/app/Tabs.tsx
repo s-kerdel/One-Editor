@@ -186,7 +186,7 @@ export function TabBar({ end }: { end?: ComponentChildren }) {
           );
         })}
         {/* New scratch tab (memory only; needs a folder to save into later). Right-click: the extension picker, like "New note". */}
-        {app.workspace.value && (
+        {(app.workspace.value || app.backend.kind === 'electron') && (
           <button
             class="se-width-btn se-tab-new"
             aria-label="New scratch tab"

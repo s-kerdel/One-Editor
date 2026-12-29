@@ -210,10 +210,27 @@ export async function writeScratch(id: string, raw: string): Promise<string | nu
   return null;
 }
 
+/** No folder open: the system's save dialog; the tab becomes that file. */
+async function saveScratchAnywhere(id: string): Promise<boolean> {
+  const content = app.editor?.getContent(id) ?? app.docs.get(id)!.content;
+  let file: string | null;
+  try {
+    file = await app.backend.saveNewFile(`untitled${extname(id) || '.md'}`, content);
+  } catch (err) {
+    app.toast(errText(err), 'error', 5000);
+    return false;
+  }
+  if (!file) return false;
+  app.docs.get(id)!.dirty.value = false;
+  await closeTabs([id], { skipConfirm: true });
+  await app.openFile(file);
+  return true;
+}
+
 /** Save As for a scratch tab: a name inside the open folder (no system dialog). false = cancelled (the tab stays). */
 export async function saveScratchAsNow(id: string): Promise<boolean> {
   if (!app.docs.has(id) || !isScratchPath(id)) return false;
-  if (!app.workspace.value) return (app.toast('Open a folder first', 'info'), false);
+  if (!app.workspace.value) return saveScratchAnywhere(id);
   const lang = languageById(ui.languageOverrides.value[id] ?? '');
   let value = uniqueName(currentFolder(), 'untitled', lang?.extensions[0] ?? (extname(id) || '.md')); // a .json scratch suggests .json
   for (;;) {

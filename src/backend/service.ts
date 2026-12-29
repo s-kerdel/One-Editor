@@ -22,7 +22,7 @@ import type { PdfExportResult, PdfLayout } from '../shared/pdf';
 import { stem } from '../shared/paths';
 import { isExtPath } from '../shared/external';
 import { ExternalFiles } from './external-files';
-import { BackendFailure, MAX_INDEX_BYTES, Workspace, insideAnyFolder, retryWin, type IndexOptions, type WorkspaceOptions } from './workspace';
+import { BackendFailure, MAX_INDEX_BYTES, Workspace, insideAnyFolder, retryWin, type IndexOptions, type WorkspaceOptions, atomicWrite } from './workspace';
 import { isUncOrDevicePath } from './pathsafe';
 import { platformTrash } from './trash';
 import { withFileLock } from './filelock';
@@ -102,6 +102,8 @@ export interface ServiceHooks {
   pickFolder?: () => Promise<string | null>;
   /** Native file picker; absent in server mode. */
   pickFile?: () => Promise<string | null>;
+  /** Save dialog for a new file anywhere (desktop). */
+  pickNewFile?: (name: string) => Promise<string | null>;
   /** Move to OS trash (Electron shell.trashItem). Falls back to the platform trash, then fails with ETRASH. */
   trash?: (absPath: string) => Promise<void>;
   /**
@@ -141,6 +143,8 @@ export interface ServiceHooks {
    */
   remotePathOk?: (absPath: string) => boolean;
 }
+
+const MAX_NEW_FILE_CHARS = 16 * 1024 * 1024;
 
 export class BackendService {
   workspace: Workspace | null = null;
@@ -203,6 +207,18 @@ export class BackendService {
   async openExternalFile(absPath: string): Promise<string> {
     if (!this.hooks.externalFiles) throw new BackendFailure('ENOTSUP', 'Opening files outside the folder works in the desktop app');
     return this.ext.allow(absPath);
+  }
+
+  /** See BackendApi.saveNewFile. The page names a suggestion and the text; only the dialog names the path. */
+  async saveNewFile(name: string, content: string): Promise<string | null> {
+    if (!this.hooks.externalFiles || !this.hooks.pickNewFile) throw new BackendFailure('ENOTSUP', 'Saving outside a folder works in the desktop app');
+    if (typeof name !== 'string' || typeof content !== 'string') throw new BackendFailure('EINVAL', 'Name and content must be text');
+    if (content.length > MAX_NEW_FILE_CHARS) throw new BackendFailure('ETOOBIG', 'The text is too large to save');
+    const abs = await this.hooks.pickNewFile(path.basename(name.replace(/\\/g, '/')) || 'untitled.md');
+    if (!abs) return null;
+    if (await insideAnyFolder(path.dirname(abs), [this.configDir])) throw new BackendFailure('EACCES', "One's own data folder is off limits");
+    await atomicWrite(abs, Buffer.from(content, 'utf8'));
+    return this.ext.allow(abs);
   }
 
   private get settingsFile() {

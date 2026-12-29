@@ -95,6 +95,8 @@ function syncTitle() {
   document.title = [p?.split('/').pop(), brandTitle(ws?.name)].filter(Boolean).join(' - ');
 }
 
+const canScratch = () => !!app.workspace.value || app.backend.kind === 'electron';
+
 export function installShell() {
   installDrop();
   installZen();
@@ -109,8 +111,9 @@ export function installShell() {
     { id: 'file.close', title: 'Tabs: Close tab', keys: ['Mod-w'], when: hasActive, run: () => void app.closeTab(app.activePath.value!) },
     { id: 'tabs.next', title: 'Tabs: Next (recently used)', keys: ['Ctrl-Tab', 'Mod-Tab'], run: () => cycleTabs(1) },
     { id: 'tabs.prev', title: 'Tabs: Previous (recently used)', keys: ['Ctrl-Shift-Tab', 'Mod-Shift-Tab'], run: () => cycleTabs(-1) },
-    { id: 'file.newNote', title: 'File: New note', keys: ['Mod-n'], keywords: ['create', 'untitled'], when: () => !!app.workspace.value, run: () => void newNote() },
-    { id: 'file.newScratch', title: 'File: New scratch tab', keys: ['Mod-Alt-n'], keywords: ['temporary', 'untitled', 'draft', 'unsaved', 'memory'], when: () => !!app.workspace.value, run: () => void newScratch() },
+    // No folder (desktop): a new empty tab, saved wherever the user says.
+    { id: 'file.newNote', title: 'File: New note', keys: ['Mod-n'], keywords: ['create', 'untitled'], when: canScratch, run: () => void (app.workspace.value ? newNote() : newScratch()) },
+    { id: 'file.newScratch', title: 'File: New scratch tab', keys: ['Mod-Alt-n'], keywords: ['temporary', 'untitled', 'draft', 'unsaved', 'memory'], when: canScratch, run: () => void newScratch() },
     // Desktop with several windows only: browser mode keeps Ctrl+Shift+N for the browser itself.
     ...(app.backend.newWindow
       ? [{ id: 'window.new', title: 'Window: New window', keys: ['Mod-Shift-n'], keywords: ['open', 'another'], run: () => void app.backend.newWindow?.().catch((err) => app.toast(String(err?.message || err), 'error')) }]

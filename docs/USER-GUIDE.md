@@ -39,6 +39,7 @@
 | Edit one file | Open it from your desktop or drop it on an empty One: only that file opens, its folder is not read |
 | SVG | Opens as text you can edit. **Preview image** (bottom right) shows the picture, unsaved changes included |
 | Start with the last folder | One starts empty. Settings → **Reopen the last folder at startup** turns it back on |
+| Start typing without a folder | One opens with an empty tab. `Ctrl+S` asks where to save it. `Ctrl+W` shows the start screen |
 | Big or slow folder | The top level shows right away; a folder is listed when you open it. Quick open and search fill in once the whole folder is read |
 | Open a file | `Ctrl+P`, type part of the name, `Enter` |
 | **New window** | `Ctrl+Shift+N` — a window with the start screen, for another folder ([below](#multiple-windows)). Desktop app only |

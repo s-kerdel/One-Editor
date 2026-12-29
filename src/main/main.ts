@@ -624,6 +624,15 @@ function main() {
       pickFolder: async () => picked(await openDialog(parent(), { properties: ['openDirectory', 'createDirectory'] })),
       pickFile: async () => picked(await openDialog(parent(), { properties: ['openFile'] })),
       externalFiles: true,
+      pickNewFile: async (name) => {
+        const suggested = path.join(app.getPath('documents'), name);
+        const stub = isTest ? process.env.SEC_EDIT_TEST_SAVE_PATH : undefined;
+        if (stub) return stub === 'cancel' ? null : stub === 'default' ? suggested : stub;
+        const o: Electron.SaveDialogOptions = { title: 'Save as', defaultPath: suggested, properties: ['createDirectory', 'showOverwriteConfirmation'] };
+        const w = parent();
+        const r = await (w ? dialog.showSaveDialog(w, o) : dialog.showSaveDialog(o));
+        return r.canceled || !r.filePath ? null : r.filePath;
+      },
       // SEC_EDIT_TRASH_DIR (tests) → the service's platform trash moves files there instead.
       trash: process.env.SEC_EDIT_TRASH_DIR ? undefined : (abs) => shell.trashItem(abs),
       trashIsAuthoritative: process.platform === 'win32',
