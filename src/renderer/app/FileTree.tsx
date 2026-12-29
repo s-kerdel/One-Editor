@@ -102,6 +102,30 @@ function readDragPaths(dt: DataTransfer | null): string[] | null {
   }
 }
 
+/** Files dragged in from the desktop / file manager (our own tree and tab drags also list "Files" in places). */
+const isOsFiles = (dt: DataTransfer | null) => !!dt && dt.types.includes('Files') && !dt.types.includes(DRAG_MIME) && !dt.types.includes('application/x-sec-edit-tab');
+/** Accepts an OS file drag over `target`: it copies in there (instead of opening, the window's own drop). */
+function overOsFiles(e: DragEvent, target: string): boolean {
+  if (!isOsFiles(e.dataTransfer)) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  e.dataTransfer!.dropEffect = 'copy';
+  if (dropTarget.value !== target) dropTarget.value = target;
+  return true;
+}
+function dropOsFiles(e: DragEvent, target: string): boolean {
+  if (!isOsFiles(e.dataTransfer)) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  dropTarget.value = null;
+  ui.dropActive.value = false;
+  // Read now: the list is empty once the event is over.
+  const items = [...e.dataTransfer!.items].filter((i) => i.kind === 'file');
+  const files = items.filter((i) => !i.webkitGetAsEntry?.()?.isDirectory).flatMap((i) => i.getAsFile() ?? []);
+  void popups().then((m) => m.copyInNow(files, items.length - files.length, target));
+  return true;
+}
+
 function TreeRow({ row, index }: { row: Row; index: number }) {
   const ROW_H = rowHeight();
   const INDENT = indentWidth();
@@ -172,6 +196,7 @@ function TreeRow({ row, index }: { row: Row; index: number }) {
         e.dataTransfer!.effectAllowed = 'copyMove';
       }}
       onDragOver={(e) => {
+        if (overOsFiles(e, target)) return;
         if (!e.dataTransfer?.types.includes(DRAG_MIME)) return;
         e.stopPropagation();
         // A dragged folder into itself / its subfolder: refused (no preventDefault), the root zone must not take it either.
@@ -186,6 +211,7 @@ function TreeRow({ row, index }: { row: Row; index: number }) {
         hoverTimer.current = null;
       }}
       onDrop={(e) => {
+        if (dropOsFiles(e, target)) return;
         const paths = readDragPaths(e.dataTransfer);
         if (!paths) return;
         e.preventDefault();
@@ -320,6 +346,7 @@ function FileTree() {
       }}
       onContextMenu={(e) => ui.openContextMenu(e, rowMenu(null))}
       onDragOver={(e) => {
+        if (overOsFiles(e, '')) return;
         if (!e.dataTransfer?.types.includes(DRAG_MIME)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
@@ -329,6 +356,7 @@ function FileTree() {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropTarget.value = null;
       }}
       onDrop={(e) => {
+        if (dropOsFiles(e, '')) return;
         const paths = readDragPaths(e.dataTransfer);
         dropTarget.value = dragged = null;
         if (!paths) return;

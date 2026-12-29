@@ -44,3 +44,19 @@ describe('Workspace.listDir', () => {
     }
   });
 });
+
+describe('Workspace.listDir deep', () => {
+  it('walks everything except git-ignored folders', async () => {
+    dir = await tmpRoot('listdir-deep');
+    await fsp.mkdir(path.join(dir, 'src', 'out'), { recursive: true });
+    await fsp.mkdir(path.join(dir, 'gen'));
+    await fsp.writeFile(path.join(dir, '.gitignore'), 'gen/\n');
+    await fsp.writeFile(path.join(dir, 'src', '.gitignore'), 'out/\n');
+    await fsp.writeFile(path.join(dir, 'src', 'a.ts'), 'x');
+    await fsp.writeFile(path.join(dir, 'gen', 'big.js'), 'x');
+    ws = new Workspace(dir, { debounceMs: 10 });
+    const t = await ws.listDir('', true);
+    const flat = (n: typeof t): string[] => (n.children ?? []).flatMap((c) => [c.path + (c.partial ? '?' : ''), ...flat(c)]);
+    expect(flat(t)).toEqual(['gen?', 'src', 'src/out?', 'src/a.ts']);
+  });
+});

@@ -79,12 +79,10 @@ describe('WindowRegistry', () => {
 const posixHelpers = {
   isInside: (c: string, p: string) => isInsideDir(c, p, path.posix, false),
   samePath: (a: string, b: string) => path.posix.resolve(a) === path.posix.resolve(b),
-  dirname: path.posix.dirname,
 };
 const winHelpers = {
   isInside: (c: string, p: string) => isInsideDir(c, p, path.win32, true),
   samePath: (a: string, b: string) => path.win32.resolve(a).toLowerCase() === path.win32.resolve(b).toLowerCase(),
-  dirname: path.win32.dirname,
 };
 const dir = (abs: string) => ({ abs, kind: 'dir' as const });
 const file = (abs: string) => ({ abs, kind: 'file' as const });
@@ -145,9 +143,8 @@ describe('planLaunch: files', () => {
   it('no window: a file opens with no folder (nothing scanned), even inside a recent one', () => {
     expect(plan({ recents: ['/n'], paths: [file('/n/sub/a.md')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/n/sub/a.md'] }]);
   });
-  it('no window: an image or PDF opens its own folder (its viewer loads from there)', () => {
-    expect(plan({ paths: [file('/n/sub/a.PNG')] })).toEqual([{ kind: 'new-window', folder: '/n/sub', files: ['/n/sub/a.PNG'] }]);
-    expect(plan({ paths: [file('/n/a.svg')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/n/a.svg'] }]);
+  it('no window: an image or PDF opens alone too', () => {
+    expect(plan({ paths: [file('/n/sub/a.PNG')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/n/sub/a.PNG'] }]);
   });
   it('no window, files of different folders: one window', () => {
     expect(plan({ paths: [file('/x/a.md'), file('/y/b.md'), file('/x/c.md')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/x/a.md', '/y/b.md', '/x/c.md'] }]);

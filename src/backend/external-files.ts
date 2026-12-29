@@ -46,6 +46,8 @@ export interface ExternalOptions {
   pollMs?: number;
 }
 
+const IMAGE_RE = /\.(png|jpe?g|gif|svg|webp|avif|ico|bmp)$/i;
+
 export class ExternalFiles {
   private entries = new Map<string, Entry>(); // key (resolved, case-folded where the OS folds) → entry; insertion order = age
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -118,6 +120,25 @@ export class ExternalFiles {
       await fh.close().catch(() => {});
       throw err;
     }
+  }
+
+  /**
+   * What the window may load as media: an opened file itself, or an image in an opened file's folder or below
+   * (a note's `![](img.png)`). Judged on the spelling first, so a path the page made up never reaches the disk
+   * (a UNC path would), then on where it really is (a link leading out of the folder is refused).
+   */
+  async mediaPath(id: string): Promise<string> {
+    const abs = extAbsOf(id, this.win);
+    if (!abs) throw new BackendFailure('EINVAL', 'Not an outside file');
+    if (this.entries.has(this.key(abs))) return (await this.target(id)).real;
+    const within = (child: string, dir: string) => {
+      const r = path.relative(this.key(dir), this.key(child));
+      return r !== '' && r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r);
+    };
+    const dirs = IMAGE_RE.test(abs) ? [...this.entries.values()].map((e) => path.dirname(e.real)).filter((d) => within(path.resolve(abs), d)) : [];
+    const real = dirs.length ? await fsp.realpath(abs).catch(() => null) : null;
+    if (!real || !IMAGE_RE.test(real) || !dirs.some((d) => within(real, d))) throw new BackendFailure('EACCES', 'Not a picture next to an opened file');
+    return real;
   }
 
   async read(id: string, opts: { maxBytes?: number; asText?: true | 'full' } = {}): Promise<FileData> {

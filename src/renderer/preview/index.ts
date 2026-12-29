@@ -4,6 +4,7 @@ import './preview.css';
 import { app, type PreviewController } from '../app/app';
 import { runCommand } from '../app/commands';
 import { noteEdited } from '../app/documents';
+import { isExtPath } from '@shared/external';
 import { fileUrl } from '../platform';
 import { isMarkdown } from '@shared/paths';
 import { parseWikiLink, resolveWikiTarget } from '@shared/wikilinks';
@@ -81,7 +82,7 @@ export function renderOptionsFor(path: string, o: { export?: boolean; host?: str
     files: app.files.value,
     resolveUrl: (p) => {
       const ws = app.workspace.value;
-      return ws && app.backend ? fileUrl(app.backend, ws.root, p) : encodeURI(p);
+      return app.backend && (ws || isExtPath(p)) ? fileUrl(app.backend, ws?.root ?? '', p) : encodeURI(p);
     },
     breaks: app.settings.value['preview.lineBreaks'] === true,
     vars: app.variables?.renderHook(path, o),

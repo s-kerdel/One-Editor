@@ -43,6 +43,8 @@ grep -n "keyword" docs/llm/09-reference*.md
   - Read / write / watch go only through it.
   - The real path is re-checked on every call: a link swapped in later is `EACCES`.
   - A made-up id, `..` segments, the neighbour of an allowed file are `EACCES`.
+- **Media** (`app://sec-edit/__ext/<window key>/<id>`, `ExternalFiles.mediaPath`): the opened file itself, or an image (by name and real name) in an opened file's folder or below. Spelling is checked before any disk access; a link leading out is refused; never a navigation target.
+- **Save as with no folder** (`BackendService.saveNewFile`): the page gives a suggested name and text; only main's save dialog (`ServiceHooks.pickNewFile`) names the path. One's data folder is refused. The saved file joins the allow-list.
 - It exists only with `ServiceHooks.externalFiles` (desktop main); server mode / pinned web servers answer `ENOTSUP` and serve nothing.
 - Main lets the RPC through only for a file it saw itself (`OpenGate.vouchedFile`: dialog `pickFile`, argv, `open-file`, drop; never a folder or a recent).
 - Not a workspace file: not in the tree, index, search, knowledge, git, MCP, follow hooks or the session (restore drops the tab); create / rename / delete / writeBinary / reveal with such an id are `EINVAL`; search / knowledge guard on `isExtPath`.

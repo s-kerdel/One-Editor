@@ -39,4 +39,8 @@ export async function showTopLevel(): Promise<void> {
   if (done || app.tree.peek()) return;
   app.tree.value = mine = { ...top, name: app.workspace.peek()?.name ?? top.name };
   for (const p of ui.expanded.peek()) if (findNode(app.tree.peek(), p)?.partial) await loadDir(p);
+  // Then everything but git-ignored folders, so Quick open works on your own files before the full walk is done.
+  if (done || changedSinceShown()) return;
+  const quick = await app.backend.listDir('', true).catch(() => null);
+  if (quick && !done && !changedSinceShown()) app.tree.value = mine = { ...quick, name: top.name };
 }

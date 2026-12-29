@@ -37,6 +37,8 @@ export interface WindowBackend {
   recentWorkspaces(): Promise<string[]>;
   /** Workspace.real(): the real absolute path of a workspace-relative one; rejects with no folder or outside it. */
   real(rel: string): Promise<string>;
+  /** The real path of an outside file (or a picture next to it) the window may load as media; rejects otherwise. */
+  externalMedia(id: string): Promise<string>;
   /** Search index channel (app://…/__index/page): a TextPage as UTF-8 JSON. */
   indexPage(cursor: string | null, maxBytes?: number): Promise<Uint8Array>;
   /** Search index channel (app://…/__index/files): the request body as parsed JSON. */
@@ -115,6 +117,7 @@ export function createInProcessBackend(service: BackendService): WindowBackend {
       if (!disposed) service.openRequests.push(abs);
     },
     recentWorkspaces: () => run(() => service.recentWorkspaces()),
+    externalMedia: (id) => run(() => service.externalMedia(id)),
     real: (rel) =>
       run(() => {
         if (!service.workspace) throw new BackendFailure('NO_WORKSPACE', 'No folder is open');

@@ -11,6 +11,8 @@ export const APP_ORIGIN = `${SCHEME}://${HOST}`;
 export const WS_PREFIX = '/__ws/';
 /** Text pages for the search workers (they fetch them directly: never through the UI thread). */
 export const INDEX_PREFIX = '/__index/';
+/** Media of files outside the folder: `<window key>/<external id>`. */
+export const EXT_MEDIA_PREFIX = '/__ext/';
 /** PDF export documents: their own host (never "the app", so never a trusted IPC sender) in their own session. */
 export const PDF_HOST = 'sec-edit-pdf';
 
@@ -60,6 +62,7 @@ export function workspaceMediaType(rel: string): string {
 export type AppRoute =
   /** `key`: the window's ws key (several windows: each serves its own folder, main/main.ts). */
   | { kind: 'workspace'; key: string; rel: string }
+  | { kind: 'external'; key: string; id: string }
   | { kind: 'index'; op: 'page' | 'files'; params: URLSearchParams }
   | { kind: 'renderer'; file: string }
   | { kind: 'error'; status: number; message: string };
@@ -86,6 +89,12 @@ export function routeAppUrl(rawUrl: string, rendererDir: string, p: PlatformPath
     if (cut <= 0) return { kind: 'error', status: 404, message: 'not found' };
     return { kind: 'workspace', key: rest.slice(0, cut), rel: rest.slice(cut + 1) };
   }
+  if (pathname.startsWith(EXT_MEDIA_PREFIX)) {
+    const rest = pathname.slice(EXT_MEDIA_PREFIX.length);
+    const cut = rest.indexOf('/');
+    if (cut <= 0) return { kind: 'error', status: 404, message: 'not found' };
+    return { kind: 'external', key: rest.slice(0, cut), id: rest.slice(cut + 1) };
+  }
   if (pathname.startsWith(INDEX_PREFIX)) {
     const op = pathname.slice(INDEX_PREFIX.length);
     return op === 'page' || op === 'files' ? { kind: 'index', op, params: u.searchParams } : { kind: 'error', status: 404, message: 'not found' };
@@ -105,7 +114,7 @@ export function isAppNavigation(url: string, devServerUrl?: string): boolean {
     const u = new URL(url);
     // Exact origin: a prefix match would let `http://localhost:5173.evil.com` pass as the dev server.
     if (devServerUrl && u.origin !== 'null' && u.origin === originOf(devServerUrl)) return true;
-    return u.protocol === `${SCHEME}:` && u.host === HOST && !decodeURIComponent(u.pathname).startsWith(WS_PREFIX);
+    return u.protocol === `${SCHEME}:` && u.host === HOST && ![WS_PREFIX, EXT_MEDIA_PREFIX].some((x) => decodeURIComponent(u.pathname).startsWith(x));
   } catch {
     return false;
   }

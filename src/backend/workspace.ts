@@ -33,6 +33,12 @@ export { BackendFailure } from './errors';
 const MAX_OPEN_BYTES = 48 * 1024 * 1024;
 
 /** The first `bytes` of a file, without reading the rest (the bounded window of a force-opened binary). */
+/** An ignore file's text: a small regular file only (never a link or FIFO), else null. */
+async function smallTextFile(abs: string): Promise<string | null> {
+  const st = await fsp.lstat(abs).catch(() => null);
+  return st?.isFile() && st.size <= 256 * 1024 ? fsp.readFile(abs, 'utf8').catch(() => null) : null;
+}
+
 export async function readHead(abs: string, bytes: number): Promise<Buffer> {
   if (bytes <= 0) return Buffer.alloc(0);
   const fh = await fsp.open(abs, 'r');
@@ -658,8 +664,8 @@ export class Workspace {
    * One folder's entries, its subfolders marked `partial` (not listed yet): what the tree shows while the full
    * walk of a big folder still runs. Leaves the index alone.
    */
-  async listDir(sub = ''): Promise<TreeNode> {
-    return this.walkTree(sub, true);
+  async listDir(sub = '', deep = false): Promise<TreeNode> {
+    return this.walkTree(sub, deep ? 'quick' : 'one');
   }
 
   /**
@@ -727,7 +733,10 @@ export class Workspace {
     }
   }
 
-  private async walkTree(sub: string, shallow = false): Promise<TreeNode> {
+  /** `one` / `quick` (listDir) read into throw-away maps: one folder, or all but git-ignored folders. */
+  private async walkTree(sub: string, mode: 'full' | 'one' | 'quick' = 'full'): Promise<TreeNode> {
+    const shallow = mode !== 'full';
+    const ignore = mode === 'quick' && this.indexOpts.respectGitignore ? new IgnoreStack(this.foldsCase) : null;
     const walkStart = Date.now();
     const base = normalize(sub);
     const absBase = this.abs(base);
@@ -738,7 +747,7 @@ export class Workspace {
       const st = await fsp.stat(absBase).catch(() => null);
       if (!st?.isDirectory()) throw new BackendFailure('ENOENT', `Not a folder: ${sub}`);
     }
-    // `shallow` (listDir) reads one folder into throw-away maps: the full walk owns the index.
+    // Only the full walk owns the index.
     const whole = !base && !shallow;
     const part = !!base && !shallow;
     const index = part ? this.index : new Map<string, Entry>();
@@ -772,12 +781,20 @@ export class Workspace {
       let entries: fs.Dirent[];
       try {
         // shallow: past the queue of a running full walk (one libuv thread is always left free for this).
-        entries = shallow ? await fsp.readdir(absDir, { withFileTypes: true }) : await this.readdirInSlot(absDir);
+        entries = mode === 'one' ? await fsp.readdir(absDir, { withFileTypes: true }) : await this.readdirInSlot(absDir);
       } catch {
         return [];
       }
       const nodes: TreeNode[] = [];
       const pending: Promise<void>[] = [];
+      if (ignore) {
+        // Added before any entry below is judged: deeper rules win (IgnoreStack order).
+        const rules = [...(relDir ? [] : ['.git/info/exclude']), '.gitignore'].filter((f) => entries.some((e) => (f === '.gitignore' ? e.name === f && e.isFile() : e.name === '.git')));
+        for (const f of rules) {
+          const text = await smallTextFile(path.join(absDir, f));
+          if (text) ignore.add(relDir, text);
+        }
+      }
       for (const e of entries) {
         // Ignore files are hidden (dotfiles) but decide what the indexers skip.
         if (e.name === '.gitignore') ignoreDirs.add(relDir);
@@ -796,7 +813,7 @@ export class Workspace {
           const node: TreeNode = { name: e.name, path: rel, kind: 'dir', children: [] };
           index.set(rel, { kind: 'dir' });
           nodes.push(node);
-          if (shallow) node.partial = true;
+          if (mode === 'one' || ignore?.ignored(rel, true)) node.partial = true;
           else if (depth < MAX_DEPTH) pending.push(walk(abs, rel, depth + 1, followed, realRel).then((c) => void (node.children = c)));
         } else if (e.isFile()) {
           nodes.push({ name: e.name, path: rel, kind: 'file' });
@@ -821,7 +838,7 @@ export class Workspace {
                 nodes.push(node);
                 index.set(rel, { kind: 'dir' });
                 links.add(rel);
-                if (shallow) return void (node.partial = true);
+                if (shallow) return void (node.partial = true); // links are followed by the full walk
                 // Symlink loops: never follow a link whose target contains the current dir or was already followed.
                 const here = await fsp.realpath(absDir).catch(() => absDir);
                 const cmp = (p: string) => (fold ? p.toLowerCase() : p);

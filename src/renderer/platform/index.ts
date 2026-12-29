@@ -1,5 +1,6 @@
 // Picks the backend transport at runtime: Electron preload bridge, else the local HTTP server.
 // The browser-mode transport is the lazy chunk ./web: the desktop app never loads it.
+import { isExtPath } from '@shared/external';
 import type { BackendApi, FsEvent, GpuStatus, RpcMethod } from '@shared/api';
 import { RPC_METHODS } from '@shared/api';
 
@@ -101,6 +102,8 @@ export const eventsUrl = (query = ''): string => web?.eventsUrl(query) ?? '';
 export function fileUrl(backend: BackendApi, rootAbs: string, rel: string): string {
   const clean = rel.replace(/\\/g, '/').replace(/^\/+/, '');
   if (backend.kind === 'electron') {
+    // Outside the folder: its own route, which serves only what the user opened (main: externalMedia).
+    if (isExtPath(rel)) return `app://sec-edit/__ext/${encodeURIComponent(backend.wsKey ?? '')}/${encodeURIComponent(rel)}`;
     const parts = clean.split('/').map(encodeURIComponent).join('/');
     return backend.wsKey ? `app://sec-edit/__ws/${encodeURIComponent(backend.wsKey)}/${parts}` : `app://sec-edit/__ws/${parts}`;
   }

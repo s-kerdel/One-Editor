@@ -37,6 +37,7 @@
 |---|---|
 | Open a folder | Drag it onto the window, or run `One.exe C:\notes` |
 | Edit one file | Open it from your desktop or drop it on an empty One: only that file opens, its folder is not read |
+| Pictures and PDFs on their own | Open without reading their folder. A note opened on its own shows pictures from its folder and below |
 | SVG | Opens as text you can edit. **Preview image** (bottom right) shows the picture, unsaved changes included |
 | Start with the last folder | One starts empty. Settings → **Reopen the last folder at startup** turns it back on |
 | Start typing without a folder | One opens with an empty tab. `Ctrl+S` asks where to save it. `Ctrl+W` shows the start screen |
@@ -48,6 +49,7 @@
 | **New file of another type** | Right-click in the tree → **New file …** — pick an extension, the ones most used in this project come first. Not in the list? Type it (`vue`, `.http`), or a whole name (`nginx.prod`). Or right-click the **+ New note** button at the bottom of the sidebar (in the classic sidebar: the new-note button at the top) |
 | Rename / delete | `F2` / `Del` in the file tree |
 | Move | Drag the file onto a folder |
+| Copy files in | Drag them from your file manager onto a folder in the tree. Nothing is overwritten (`name-1`) |
 | **Select several** | `Ctrl`+click, `Shift`+click, `Shift+↑/↓`, `Ctrl+A` in the file tree ([below](#select-several-files)) |
 | **Bookmark** a file or folder | Right-click → **Bookmark** (tree or tab). Panel: `Ctrl+Alt+K` ([below](#bookmarks)) |
 | Close tab | `Ctrl+W`, **double-click the tab name**, middle-click the tab, or its × |

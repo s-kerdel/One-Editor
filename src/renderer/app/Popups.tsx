@@ -1,6 +1,7 @@
 // Dialogs, context menus, Ctrl-Tab switcher, OS drag & drop target, toasts. All of these only appear
 // after something happened, so the chunk loads on idle / first use, not at launch (Layout keeps the
 // toasts' empty aria-live container in the first frame, so screen readers still announce them).
+import { MAX_BINARY_BYTES } from '@shared/api';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { basename, dirname } from '@shared/paths';
 import { app } from './app';
@@ -278,6 +279,54 @@ async function movePath(from: string, to: string): Promise<string | null> {
   return null;
 }
 
+/** Files dropped from the OS onto a folder of the tree: copied in, never over an existing file. */
+export async function copyInNow(files: File[], folders: number, dir: string) {
+  if (folders) app.toast('Folders are not copied. Drop a folder next to the tree to open it.', 'info', 5000);
+  const done: string[] = [];
+  for (const f of files) {
+    const invalid = validateName(f.name);
+    if (invalid || f.size > MAX_BINARY_BYTES) {
+      app.toast(`Not copied: ${f.name} (${invalid ?? `larger than ${MAX_BINARY_BYTES / 1048576} MB`})`, 'error', 6000);
+      continue;
+    }
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(',') + 1));
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(f);
+      });
+      const path = await claimName(dir, f.name);
+      await app.backend.writeBinary(path, data);
+      setTree((t) => insertNode(t, { name: basename(path), path, kind: 'file', mtime: Date.now(), size: f.size }));
+      const text = f.size <= 2 * 1024 * 1024 ? await f.text() : '\0';
+      if (!text.includes('\0')) app.events.emit('file:updated', path, text.replace(/\r\n/g, '\n'));
+      done.push(path);
+    } catch (err) {
+      app.toast(`Could not copy ${f.name}: ${errText(err)}`, 'error', 6000);
+    }
+  }
+  if (!done.length) return;
+  expandTo(done[0]);
+  app.toast(done.length === 1 ? `Copied ${basename(done[0])}` : `Copied ${done.length} files`, 'success');
+}
+
+/** Creates an empty file under `name`, or `name-1`, `name-2` … : the create itself refuses a taken name. */
+async function claimName(dir: string, name: string): Promise<string> {
+  const ext = extname(name) ? name.slice(name.lastIndexOf('.')) : '';
+  const stemPart = name.slice(0, name.length - ext.length);
+  for (let n = 0; ; n++) {
+    const path = join(dir, n ? `${stemPart}-${n}${ext}` : name);
+    try {
+      await app.backend.createFile(path, '');
+      return path;
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (n >= 100 || (code !== 'EEXIST' && code !== 'ECASE')) throw err;
+    }
+  }
+}
+
 export async function moveIntoNow(list: string[], targetDir: string) {
   const paths = topLevel(list); // a folder carries its selected children
   if (paths.some((p) => targetDir === p || targetDir.startsWith(p + '/'))) return void app.toast('Cannot move a folder into itself', 'error');
@@ -298,14 +347,6 @@ export async function moveIntoNow(list: string[], targetDir: string) {
 
 // ---- paths handed to the app ----
 
-function parentOfAbs(abs: string) {
-  const m = abs.replace(/[\\/]+$/, '');
-  const i = Math.max(m.lastIndexOf('/'), m.lastIndexOf('\\'));
-  if (i < 0) return m;
-  const p = m.slice(0, i);
-  if (/^[a-z]:$/i.test(p)) return p + '\\';
-  return p || '/';
-}
 
 /** Opens absolute paths handed to the app (CLI args, second instance, drag & drop). `newWindow`: a folder among them
  *  opens in a new window (dropped with Shift). */
@@ -322,18 +363,13 @@ export async function openAbsolutePathsNow(paths: string[], o: { newWindow?: boo
     }
     if (r.rel === null) {
       // The file opens as a tab on its own (an "external file", shared/external.ts): an open folder stays, and with
-      // none open nothing gets scanned. Images / PDFs need a folder for their viewer (main/windows.ts VIEWER_FILE).
-      if (app.workspace.value || !/\.(png|jpe?g|gif|webp|avif|ico|bmp|pdf)$/i.test(r.abs)) {
-        try {
-          await app.openFile(await app.backend.openExternalFile(r.abs));
-        } catch (err) {
-          app.toast(`Cannot open ${r.abs}: ${(err as Error).message}`, 'error');
-        }
-        continue;
+      // none open nothing gets scanned.
+      try {
+        await app.openFile(await app.backend.openExternalFile(r.abs));
+      } catch (err) {
+        app.toast(`Cannot open ${r.abs}: ${(err as Error).message}`, 'error');
       }
-      await openWorkspace(parentOfAbs(r.abs));
-      r = await app.backend.resolvePath(abs).catch(() => null);
-      if (!r?.rel) continue;
+      continue;
     }
     // Hidden/excluded files (e.g. .env) are still openable, just not listed in the tree.
     await app.openFile(r.rel);
@@ -754,11 +790,12 @@ export function TabSwitcher() {
 
 export function DropOverlay() {
   if (!ui.dropActive.value) return null;
+  const tree = document.querySelector('.se-tree')?.getBoundingClientRect();
   return (
-    <div class="se-drop-overlay">
+    <div class="se-drop-overlay" style={tree?.width ? { left: `${tree.right}px` } : undefined}>
       <div class="se-drop-card">
         <Icon name="folderOpen" size={32} />
-        <span>Drop a folder or file to open it</span>
+        <span>Drop a folder or file to open it{tree?.width ? ', or onto the tree to copy files in' : ''}</span>
       </div>
     </div>
   );

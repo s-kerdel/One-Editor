@@ -221,6 +221,11 @@ export class BackendService {
     return this.ext.allow(abs);
   }
 
+  /** Main only (not an RPC): the real path behind app://…/__ext/ (ExternalFiles.mediaPath). */
+  async externalMedia(id: string): Promise<string> {
+    return this.ext.mediaPath(id);
+  }
+
   private get settingsFile() {
     return path.join(this.configDir, 'settings.json');
   }
@@ -410,8 +415,8 @@ export class BackendService {
   listTree(p?: string) {
     return this.ws().listTree(p ?? '');
   }
-  listDir(p?: string) {
-    return this.ws().listDir(p ?? '');
+  listDir(p?: string, deep?: boolean) {
+    return this.ws().listDir(p ?? '', deep === true);
   }
   /** `opts` comes from the page: only a finite, non-negative `maxBytes` and `asText: true | 'full'` are passed on. */
   readFile(p: string, opts?: unknown) {

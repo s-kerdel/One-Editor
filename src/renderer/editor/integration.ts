@@ -5,6 +5,7 @@ import type { Settings } from '@shared/api';
 import { dirname, join, normalize } from '@shared/paths';
 import { resolveWikiTarget } from '@shared/wikilinks';
 import { app } from '../app/app';
+import { isExtPath } from '@shared/external';
 import { fileUrl } from '../platform';
 import { setEditorHost, type HoveredLink, type LinkTarget } from './host';
 import { scanTags, type CompletionHost } from './complete';
@@ -186,6 +187,10 @@ export function installEditorIntegration(ctx: { view: () => EditorView | null; p
       // Images from the internet follow the note's remote-media policy (preview/remote.ts): none = no widget.
       if (/^(https?:)?\/\//i.test(src)) return remoteAllowed(from) ? src : null;
       const ws = app.workspace.value;
+      if (app.backend && isExtPath(from)) {
+        const file = safeDecode(src.split(/[?#]/)[0]);
+        return file ? fileUrl(app.backend, '', normalize(join(dirname(from), file))) : null;
+      }
       if (!ws || !app.backend) return null;
       const rel = wiki ? resolveCached(src.split('#')[0], from) : resolveRelative(src, from);
       return rel ? fileUrl(app.backend, ws.root, rel) : null;

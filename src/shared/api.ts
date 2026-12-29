@@ -238,8 +238,9 @@ export interface BackendApi {
 
   /** Whole tree, or just the subtree at `path` (used after a folder appears on disk). */
   listTree(path?: RelPath): Promise<TreeNode>;
-  /** One folder's entries (subfolders `partial`): for showing a big folder before `listTree` answers. */
-  listDir(path?: RelPath): Promise<TreeNode>;
+  /** For showing a big folder before `listTree` answers: one folder's entries (subfolders `partial`), or with
+   *  `deep` everything except git-ignored folders (those `partial`). */
+  listDir(path?: RelPath, deep?: boolean): Promise<TreeNode>;
   /** Desktop, "Save as" with no folder open: the user picks the place in the system dialog; returns the new
    *  external file's id (shared/external.ts), null when cancelled. */
   saveNewFile(name: string, content: string): Promise<string | null>;

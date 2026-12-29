@@ -545,7 +545,6 @@ function main() {
       firstLaunch,
       isInside: m.isInside,
       samePath: m.samePath,
-      dirname: (x) => path.dirname(x),
     });
   }
 
@@ -1138,15 +1137,16 @@ function main() {
    * then opened ONCE: type, size and bytes all come from that handle, so a link or FIFO swapped in after the check
    * is never followed by a second lookup. Non-blocking open: a FIFO cannot hold a thread; regular files only.
    */
-  async function workspaceFile(c: Live, rel: string): Promise<Response> {
-    const abs = await c.backend.real(rel);
+  /** `rel`: names the media type; `resolve`: the checked real path (asked again after the open). */
+  async function workspaceFile(c: Live, rel: string, resolve = () => c.backend.real(rel)): Promise<Response> {
+    const abs = await resolve();
     const fh = await fsp.open(abs, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
     let st: fs.Stats;
     try {
       st = await fh.stat();
       if (!st.isFile()) throw new Error('not a file');
       // The handle must be the file the check judged: a link swapped in between check and open names another one.
-      const now = await fsp.stat(await c.backend.real(rel));
+      const now = await fsp.stat(await resolve());
       if (now.dev !== st.dev || now.ino !== st.ino) throw new Error('changed');
     } catch (err) {
       await fh.close().catch(() => {});
@@ -1187,6 +1187,12 @@ function main() {
         const c = registry.all().find((x) => x.wsKey === route.key);
         if (!c) return new Response('not found', { status: 404 });
         return workspaceFile(c, route.rel).catch(() => new Response('not found', { status: 404 }));
+      }
+      // Outside files the user opened (and pictures next to them): app://sec-edit/__ext/<window key>/<id>.
+      if (route.kind === 'external') {
+        const c = registry.all().find((x) => x.wsKey === route.key);
+        if (!c) return new Response('not found', { status: 404 });
+        return workspaceFile(c, route.id, () => c.backend.externalMedia(route.id)).catch(() => new Response('not found', { status: 404 }));
       }
       const res = await net.fetch(pathToFileURL(route.file).toString());
       if (!isPdfWorkerAsset(route.file)) return res;
