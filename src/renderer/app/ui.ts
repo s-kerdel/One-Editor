@@ -222,6 +222,8 @@ export interface PickerSpec {
   /** Accessible name + input placeholder. */
   title: string;
   items: PickerItem[];
+  /** An extra last row made from what was typed (a value that is not in the list). */
+  custom?: (query: string) => PickerItem | null;
   /** Element the popover hangs off (e.g. a status bar item); centred like the palette without one. */
   anchor?: Element | null;
 }

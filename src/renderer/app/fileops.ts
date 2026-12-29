@@ -72,6 +72,22 @@ export async function newFile(dir = currentFolder(), ext = '.md') {
   } else app.editor?.focus();
 }
 
+/** Creates `name` as typed (New file … → a whole file name) and opens it. */
+export async function newNamedFile(dir: string, name: string) {
+  if (!app.workspace.value) return app.toast('Open a folder first', 'info');
+  const path = dir ? `${dir}/${name}` : name;
+  try {
+    await app.backend.createFile(path, '');
+  } catch (err) {
+    return app.toast(`Could not create ${name}: ${errText(err)}`, 'error');
+  }
+  setTree((t) => insertNode(t, { name, path, kind: 'file', mtime: Date.now() }));
+  app.events.emit('file:updated', path, '');
+  expandTo(path);
+  await app.openFile(path);
+  app.editor?.focus();
+}
+
 /** Mod-n: create untitled-N.md, open it, and put its tree row into rename mode so you can type a title. */
 export const newNote = (dir?: string) => newFile(dir);
 

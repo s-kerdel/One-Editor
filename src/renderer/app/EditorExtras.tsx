@@ -1,5 +1,6 @@
 // State-specific parts of the editor area, loaded on demand: split drag handle, conflict /
 // deleted-on-disk / read-only banner, and the viewer for images and binary files.
+import { useState } from 'preact/hooks';
 import { basename } from '@shared/paths';
 import { MAX_AS_TEXT_BYTES, MAX_AS_TEXT_FULL_BYTES, type FileData } from '@shared/api';
 import { toMB } from '@shared/processes';
@@ -182,6 +183,25 @@ function backToViewer(path: string) {
   doc.content = doc.saved = '';
   delete doc.asText;
   ui.docAsTextVersion.value++;
+}
+
+/** An SVG is edited as text; this shows the picture of what is in the editor now (unsaved changes included).
+ *  In an <img>, so scripts inside it never run. */
+export function SvgPreview({ path }: { path: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const toggle = () => setSrc(src ? null : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(app.editor?.getContent(path) ?? '')}`);
+  return (
+    <>
+      {src && (
+        <div class="se-viewer se-svg-preview">
+          <img class="se-viewer-img" src={src} alt={basename(path)} />
+        </div>
+      )}
+      <button class="se-btn small se-svg-toggle" aria-pressed={!!src} onClick={toggle}>
+        {src ? 'Edit source' : 'Preview image'}
+      </button>
+    </>
+  );
 }
 
 export function Viewer({ path }: { path: string }) {

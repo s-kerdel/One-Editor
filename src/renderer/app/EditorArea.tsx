@@ -48,6 +48,7 @@ const loadExtras = () => import('./EditorExtras');
 const SplitSash = lazyComponent<{ area: { current: HTMLDivElement | null } }>(() => loadExtras().then((m) => m.SplitSash));
 const Banner = lazyComponent(() => loadExtras().then((m) => m.Banner));
 const Viewer = lazyComponent<{ path: string }>(() => loadExtras().then((m) => m.Viewer));
+const SvgPreview = lazyComponent<{ path: string }>(() => loadExtras().then((m) => m.SvgPreview));
 
 export function EditorArea() {
   const area = useRef<HTMLDivElement>(null);
@@ -101,6 +102,7 @@ export function EditorArea() {
         {effective === 'split' && !viewer && <SplitSash area={area} />}
         <div class="se-preview-host" ref={previewEl} />
         {viewer && active && <Viewer path={active} />}
+        {!viewer && active && /\.svg$/i.test(active) && <SvgPreview key={active} path={active} />}
       </div>
       {/* While a session is being restored there will be a tab in a moment: don't flash the welcome screen. */}
       {!active && (app.ready.value || !app.workspace.value) && <Welcome />}

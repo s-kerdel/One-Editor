@@ -148,6 +148,7 @@ function touchMru(path: string) {
 // ---- open -----------------------------------------------------------------------------------
 const opening = new Map<string, Promise<DocState | null>>();
 const PDF_RE = /\.pdf$/i;
+const SVG_RE = /\.svg$/i;
 
 async function loadDoc(path: string): Promise<DocState | null> {
   const existing = app.docs.get(path);
@@ -184,7 +185,8 @@ function docFromFile(path: string, f: FileData): DocState {
   const doc: DocState = { path, saved: f.content, content: f.content, mtime: f.mtime, eol: f.eol, dirty: signal(false) };
   if (f.bom) doc.bom = true;
   if (f.encoding && f.encoding !== 'utf8') doc.encoding = f.encoding;
-  if (f.binary || isImagePath(path)) doc.binary = true;
+  // SVG is text: it opens editable (its picture is one click away, SvgPreview).
+  if (f.binary || (isImagePath(path) && !SVG_RE.test(path))) doc.binary = true;
   return doc;
 }
 

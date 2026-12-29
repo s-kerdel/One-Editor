@@ -20,7 +20,7 @@ import { describePattern, patternForName } from '@shared/associations';
 
 // Icons only this lazily loaded chunk draws (see addIcons).
 addIcons({ history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8|M3 3v5h5|M12 7v5l4 2', trash: 'M3 6h18|M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6|M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2|M10 11v6|M14 11v6', rename: 'M12 20h9|M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z', reveal: 'M15 3h6v6|M10 14 21 3|M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', exportPdf: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z|M14 3v5h5|M12 11v6|m9 14 3 3 3-3', arrowUp: 'M12 19V5|m5 12 7-7 7 7' });
-import { absolutePath, copyText, currentFolder, deletePaths, duplicate, errText, exists, expandTo, newFile, uniqueName, newNote, revealInOs, revealInTree, revealLabel, setTree, startCreate } from './fileops';
+import { absolutePath, copyText, currentFolder, deletePaths, duplicate, errText, exists, expandTo, newFile, uniqueName, newNote, revealInOs, revealInTree, revealLabel, setTree, startCreate, newNamedFile } from './fileops';
 import { moveNode, topExtensions, trashName, validateName } from './file-rules';
 import { RpcError } from '../platform';
 import { extname, join, stem } from '@shared/paths';
@@ -840,7 +840,7 @@ export function openWidthPicker() {
 
 // "New file …": the searchable picker stands in for a submenu (MenuItem is flat). Creating always goes
 // through newFile → untitled-N.<ext> + inline rename with the stem selected, like New note.
-const NEW_FILE_EXTS = ['.json', '.jsonc', '.yaml', '.toml', '.ts', '.js', '.html', '.css', '.scss', '.py', '.php', '.sql', '.sh', '.xml', '.env', '.txt'];
+const NEW_FILE_EXTS = ['.json', '.jsonc', '.yaml', '.toml', '.ts', '.tsx', '.js', '.jsx', '.html', '.css', '.scss', '.py', '.php', '.sql', '.sh', '.ps1', '.bat', '.xml', '.svg', '.csv', '.ini', '.conf', '.env', '.log', '.txt'];
 
 // Note extensions never rank in the top-5: "New note" already covers them (mirrors RESERVED in shared/associations.ts).
 const NOTE_EXTS = new Set(['.md', '.markdown', '.mdx']);
@@ -854,6 +854,14 @@ export function openNewFilePicker(folder: string, anchor?: Element | null, scrat
   ui.picker.value = {
     title: scratch ? 'New scratch tab' : 'New file',
     anchor,
+    // Anything else: type an extension ("vue", ".http") or, on disk, a whole name ("nginx.prod").
+    custom: (q) => {
+      if (!q || validateName(q.replace(/^\./, 'x.'))) return null;
+      const whole = !scratch && q.indexOf('.') > 0;
+      const ext = q.startsWith('.') ? q : `.${q}`;
+      if (!whole && (top.some((t) => t.ext === ext) || general.includes(ext))) return null;
+      return whole ? { label: q, detail: 'Create this file', run: () => newNamedFile(folder, q) } : { label: ext, detail: scratch ? 'New scratch tab of this type' : 'New file of this type', run: () => make(ext) };
+    },
     items: [
       ...top.map((t) => ({ label: t.ext, detail: `${t.count} ${t.count === 1 ? 'file' : 'files'} in this project`, run: () => make(t.ext) })),
       ...general.map((ext, i) => ({ label: ext, detail: languageForPath(`x${ext}`)?.name, separator: i === 0 && top.length > 0, run: () => make(ext) })),
@@ -915,7 +923,8 @@ export function PickerHost() {
   }, [p]);
   if (!p) return null;
 
-  const shown = filterPickerItems(p.items, query);
+  const typed = p.custom?.(query.trim());
+  const shown = [...filterPickerItems(p.items, query), ...(typed ? [typed] : [])];
   const close = (refocus = true) => {
     ui.picker.value = null;
     if (!refocus) return;
