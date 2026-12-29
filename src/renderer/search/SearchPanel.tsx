@@ -3,6 +3,7 @@
 import { effect, signal, untracked } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { app } from '../app/app';
+import { isMac, prettyKey } from '../app/commands';
 import { flushSettings, updateSettings } from '../app/settings';
 import { sidebarWidth } from '../app/ui';
 import { basename, dirname } from '@shared/paths';
@@ -344,8 +345,9 @@ export function SearchPanel() {
 
   const onInputKey = (e: KeyboardEvent) => {
     const el = e.currentTarget as HTMLInputElement;
-    if (e.altKey && ['c', 'w', 'r'].includes(e.key.toLowerCase())) {
-      const k = e.key.toLowerCase();
+    // macOS: Option+C types "ç", so the physical key counts there (like eventToKey).
+    const k = (isMac && e.code?.startsWith('Key') ? e.code.slice(3) : e.key).toLowerCase();
+    if (e.altKey && ['c', 'w', 'r'].includes(k)) {
       if (k === 'c') matchCase.value = !matchCase.value;
       if (k === 'w') wholeWord.value = !wholeWord.value;
       if (k === 'r') useRegex.value = !useRegex.value;
@@ -476,7 +478,7 @@ export function SearchPanel() {
       </div>
 
       <div class="se-search-form">
-        <button class={`se-icon-btn se-replace-toggle${showReplace.value ? ' on' : ''}`} title="Toggle replace (Ctrl+Shift+H)" aria-label="Toggle replace" aria-expanded={showReplace.value} onClick={() => (showReplace.value = !showReplace.value)}>
+        <button class={`se-icon-btn se-replace-toggle${showReplace.value ? ' on' : ''}`} title={`Toggle replace (${prettyKey('Mod-Shift-h')})`} aria-label="Toggle replace" aria-expanded={showReplace.value} onClick={() => (showReplace.value = !showReplace.value)}>
           <IconChevron open={showReplace.value} />
         </button>
         <div class="se-search-fields">
@@ -497,13 +499,13 @@ export function SearchPanel() {
               onKeyDown={onInputKey}
             />
             <span class="se-toggles">
-              <button class={`se-toggle${matchCase.value ? ' on' : ''}`} title="Match case (Alt+C)" aria-label="Match case" aria-pressed={matchCase.value} onClick={() => (matchCase.value = !matchCase.value)}>
+              <button class={`se-toggle${matchCase.value ? ' on' : ''}`} title={`Match case (${prettyKey('Alt-c')})`} aria-label="Match case" aria-pressed={matchCase.value} onClick={() => (matchCase.value = !matchCase.value)}>
                 Aa
               </button>
-              <button class={`se-toggle se-toggle-ww${wholeWord.value ? ' on' : ''}`} title="Match whole word (Alt+W)" aria-label="Match whole word" aria-pressed={wholeWord.value} onClick={() => (wholeWord.value = !wholeWord.value)}>
+              <button class={`se-toggle se-toggle-ww${wholeWord.value ? ' on' : ''}`} title={`Match whole word (${prettyKey('Alt-w')})`} aria-label="Match whole word" aria-pressed={wholeWord.value} onClick={() => (wholeWord.value = !wholeWord.value)}>
                 ab
               </button>
-              <button class={`se-toggle${useRegex.value ? ' on' : ''}`} title="Use regular expression (Alt+R)" aria-label="Use regular expression" aria-pressed={useRegex.value} onClick={() => (useRegex.value = !useRegex.value)}>
+              <button class={`se-toggle${useRegex.value ? ' on' : ''}`} title={`Use regular expression (${prettyKey('Alt-r')})`} aria-label="Use regular expression" aria-pressed={useRegex.value} onClick={() => (useRegex.value = !useRegex.value)}>
                 .*
               </button>
               {/* Flips the global setting (Settings → Search); the index rebuild bumps searchClient.version, which re-runs this search. */}
@@ -539,7 +541,7 @@ export function SearchPanel() {
                   }
                 }}
               />
-              <button class="se-btn se-replace-all" title="Replace all (Ctrl+Enter)" aria-label="Replace all" disabled={!res?.totalMatches || replaceBusy.value} onClick={() => void replaceAll()}>
+              <button class="se-btn se-replace-all" title={`Replace all (${prettyKey('Mod-Enter')})`} aria-label="Replace all" disabled={!res?.totalMatches || replaceBusy.value} onClick={() => void replaceAll()}>
                 <IconReplace /> All
               </button>
             </div>

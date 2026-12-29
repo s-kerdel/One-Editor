@@ -9,7 +9,7 @@ import * as ui from './ui';
 import { flattenTree, findNode, type Row } from './tree-model';
 import { FileIcon, FolderIcon, Icon } from './icons';
 import { commitCreate, expandTo, moveInto, newNote, popups, renameTo, startCreate } from './fileops';
-import { openWorkspace, persistSession, refreshTree } from './documents';
+import { persistSession, refreshTree } from './documents';
 import { isMac, runCommand } from './commands';
 import { holdKeys, lazyComponent } from './lazy';
 import { hueOf } from './Shelf';
@@ -465,11 +465,6 @@ export function FilesPanel() {
           <button class="se-btn primary small" onClick={() => runCommand('workspace.open')}>
             <Icon name="folderOpen" size={14} /> Open folder
           </button>
-          {ui.recentFolders.value.slice(0, 5).map((r) => (
-            <button class="se-btn small se-side-recent" title={r} onClick={() => void openWorkspace(r).catch((err) => app.toast(String(err?.message || err), 'error'))}>
-              <Icon name="history" size={13} /> {r.split(/[\\/]/).filter(Boolean).pop()}
-            </button>
-          ))}
         </div>
       </div>
     );

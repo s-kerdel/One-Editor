@@ -328,7 +328,7 @@ export function SettingsPanel() {
         </button>
         <span class="se-mcp-note" data-testid="mcp-folders-note">
           {s.writes
-            ? 'Hidden files (.git, .env…), key files and your excluded folders stay invisible and can never be changed. Read-write lets AI apps edit, move and delete (to the Recycle Bin) notes; each change can be reverted below.'
+            ? `Hidden files (.git, .env…), key files and your excluded folders stay invisible and can never be changed. Read-write lets AI apps edit, move and delete (to the ${app.backend?.os === 'darwin' ? 'Trash' : 'Recycle Bin'}) notes; each change can be reverted below.`
             : 'Hidden files (.git, .env…), key files and your excluded folders stay invisible. This build is read-only.'}
         </span>
       </div>

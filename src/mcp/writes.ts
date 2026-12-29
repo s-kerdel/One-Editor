@@ -12,7 +12,7 @@ import { dirname } from '../shared/paths';
 import type { Folder, Stamp, Target, TextFile } from './folders';
 import type { Journal, JournalOp } from './journal';
 import { checkPlaceholderPolicy, secretScope, type SecretScope } from './placeholders';
-import { ToolError } from './protocol';
+import { ToolError, binWord } from './protocol';
 
 /** Content one write_file call may send. */
 export const MAX_WRITE_BYTES = 2 * 1024 * 1024;
@@ -131,7 +131,7 @@ export function writeError(err: unknown, key: string): ToolError {
     case 'EREADONLY':
       return new ToolError('EACCES', `The folder is read-only now (or no longer shared): ${key} was not changed`);
     case 'ETRASH':
-      return new ToolError('ETRASH', `The Recycle Bin is not available for ${key}. Nothing was deleted.`);
+      return new ToolError('ETRASH', `The ${binWord()} is not available for ${key}. Nothing was deleted.`);
     case 'ENOSPC':
       return new ToolError('ENOSPC', 'The disk is full');
     case 'EINVAL':

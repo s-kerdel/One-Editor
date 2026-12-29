@@ -540,7 +540,7 @@ export function rowMenu(node: TreeNode | null, sel: string[] = []): ui.MenuItem[
   if (node && isDir) items.push({ label: 'Open as project', icon: 'folderOpen', title: shiftHint(), run: (o) => openAsProject(absolutePath(node.path), o) });
   if (node && isDir) items.push({ label: 'Search in folder', icon: 'search', run: () => app.openSearch?.(searchInFolderQuery(node.path), { caretEnd: true }) });
   if (node) items.push(bookmarkItem([node.path]), { separator: true });
-  items.push({ label: 'New note', icon: 'filePlus', keys: 'Ctrl+N', run: () => newNote(folder) }, { label: 'New file …', icon: 'filePlus', run: () => openNewFilePicker(folder) }, { label: 'New folder', icon: 'folderPlus', run: () => startCreate('dir', folder) });
+  items.push({ label: 'New note', icon: 'filePlus', keys: prettyKey('Mod-n'), run: () => newNote(folder) }, { label: 'New file …', icon: 'filePlus', run: () => openNewFilePicker(folder) }, { label: 'New folder', icon: 'folderPlus', run: () => startCreate('dir', folder) });
   if (node) {
     items.push(
       { separator: true },

@@ -112,10 +112,10 @@ export function SidebarMenuControl({ id }: { id: string }) {
               </span>
               <span class="se-sbm-name">{p.title}</span>
               {keys && <kbd class="se-sbm-key">{prettyKey(keys)}</kbd>}
-              <button class="se-icon-btn small" aria-label={`Move ${p.title} up`} title="Move up (Alt+↑)" disabled={i === 0} onClick={() => moveTo(p.id, i - 1)}>
+              <button class="se-icon-btn small" aria-label={`Move ${p.title} up`} title={`Move up (${prettyKey('Alt-↑')})`} disabled={i === 0} onClick={() => moveTo(p.id, i - 1)}>
                 <Icon name="chevronUp" size={14} />
               </button>
-              <button class="se-icon-btn small" aria-label={`Move ${p.title} down`} title="Move down (Alt+↓)" disabled={i === ids.length - 1} onClick={() => moveTo(p.id, i + 1)}>
+              <button class="se-icon-btn small" aria-label={`Move ${p.title} down`} title={`Move down (${prettyKey('Alt-↓')})`} disabled={i === ids.length - 1} onClick={() => moveTo(p.id, i + 1)}>
                 <Icon name="chevronDown" size={14} />
               </button>
             </li>

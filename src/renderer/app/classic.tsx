@@ -69,7 +69,7 @@ export function ClassicFilesHead({ ws }: { ws: WorkspaceInfo }) {
         {/* Left-click: a note (one tap, like Ctrl+N); right-click: the "New file …" extension picker, as in the shelf style. */}
         <button
           class="se-icon-btn"
-          title="New note (Ctrl+N) · right-click for other file types"
+          title={`New note (${prettyKey('Mod-n')}) · right-click for other file types`}
           aria-label="New note"
           onClick={() => newNote()}
           onContextMenu={(e) => {

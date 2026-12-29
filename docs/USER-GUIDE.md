@@ -39,8 +39,9 @@
 | Edit one file | Open it from your desktop or drop it on an empty One: only that file opens, its folder is not read |
 | Pictures and PDFs on their own | Open without reading their folder. A note opened on its own shows pictures from its folder and below |
 | SVG | Opens as text you can edit. **Preview image** (bottom right) shows the picture, unsaved changes included |
-| Start with the last folder | One starts empty. Settings → **Reopen the last folder at startup** turns it back on |
-| Start typing without a folder | One opens with an empty tab. `Ctrl+S` asks where to save it. `Ctrl+W` shows the start screen |
+| Start with the last folder | One opens on the start screen. Settings → **Reopen the last folder at startup** turns it back on |
+| **Start screen** | What One shows without a folder: **Open folder**, **New file** and your recent folders |
+| Start typing without a folder | **New file** on the start screen, or `Ctrl+N`. `Ctrl+S` asks where to save it |
 | Big or slow folder | The top level shows right away; a folder is listed when you open it. Quick open and search fill in once the whole folder is read |
 | Open a file | `Ctrl+P`, type part of the name, `Enter` |
 | **New window** | `Ctrl+Shift+N` — a window with the start screen, for another folder ([below](#multiple-windows)). Desktop app only |
@@ -230,6 +231,7 @@ Both: `Ctrl+Shift+B` hides / shows the sidebar. In Shelf, the sidebar button at 
 | **Start One again** without a folder (Windows: **`Shift`+click** its taskbar button · Start menu · command line) | A new window with the start screen |
 | **Open a folder** from outside (Explorer, Finder, command line) | Already open in a window → **that window comes to the front**. Else → a new window |
 | **Open a folder in One** (the folder switcher, Open folder…, a recent folder, Open as project, a drop) | **This window switches** to it (unsaved changes are saved or asked about first). The window reloads for the new folder |
+| **File → Open Recent** (macOS menu bar, below New Window) | The same for your last 10 folders. With `Shift`, or with no window open: a new window |
 | Same, with **`Shift`** (`Shift`+click, `Shift`+`Enter` in a menu, a drop with `Shift` held) | A **new window**. An empty window (start screen) still opens it here. The menus' tooltip says so |
 | **Open parent folder as project** (right-click the empty part of the file tree) | Asks first: **Cancel** · **Replace this window** · **Open in a new window**. `Shift`+click skips the question and opens a new window |
 | **Open a file** from outside | A tab in the window whose folder holds it. Else a tab in the window you used last (as a file from outside the folder). No window yet → a new window with a recent folder that holds the file, else the file's own folder |

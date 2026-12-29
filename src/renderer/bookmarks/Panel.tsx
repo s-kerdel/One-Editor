@@ -12,7 +12,7 @@ import { FileIcon, FolderIcon, Icon } from '../app/icons';
 import { findNode, flattenTree } from '../app/tree-model';
 import { topLevel } from '../app/tree-select';
 import { absolutePath, copyText, revealInTree } from '../app/fileops';
-import { isMac } from '../app/commands';
+import { isMac, prettyKey } from '../app/commands';
 import { gitUi } from '../git/install';
 import { addBookmarks, bookmarks, isBookmarked, isMissing, labelBookmark, loaded, moveBookmarks, removeBookmarks, toggleBookmarks } from './store';
 import './bookmarks.css';
@@ -203,8 +203,8 @@ function rowMenu(r: VRow): ui.MenuItem[] {
       { label: 'Rename bookmark…', icon: 'rename', keys: 'F2', run: () => renameBookmark(r.bm) },
       ...(r.bm.label ? [{ label: 'Use the file name', run: () => labelBookmark(r.path, '') }] : []),
       { separator: true },
-      { label: 'Move up', keys: 'Alt+↑', disabled: i <= 0, run: () => moveBy(r.path, -1) },
-      { label: 'Move down', keys: 'Alt+↓', disabled: i < 0 || i >= list.length - 1, run: () => moveBy(r.path, 1) },
+      { label: 'Move up', keys: prettyKey('Alt-↑'), disabled: i <= 0, run: () => moveBy(r.path, -1) },
+      { label: 'Move down', keys: prettyKey('Alt-↓'), disabled: i < 0 || i >= list.length - 1, run: () => moveBy(r.path, 1) },
     );
   } else items.push({ label: isBookmarked(r.path) ? 'Remove bookmark' : 'Bookmark', icon: 'bookmark', run: () => toggleBookmarks([r.path]) });
   items.push({ separator: true });

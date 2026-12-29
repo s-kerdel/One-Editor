@@ -8,7 +8,7 @@ import './styles/app.css';
 import { app } from './app/app';
 import { Layout, FilesPanel, preloadPopups, preloadClassicUi, preloadDocChrome } from './app/Layout';
 import { installGlobalKeymap } from './app/commands';
-import { applySessionLayout, firstTree, installDocuments, openStartBlank, openWorkspace, restoreSession } from './app/documents';
+import { applySessionLayout, firstTree, installDocuments, openWorkspace, restoreSession } from './app/documents';
 import { installShell } from './app/shell';
 import { applySettingsToDom } from './app/settings';
 import { loadEditorModule, loadPreviewModule } from './app/EditorArea';
@@ -108,8 +108,6 @@ async function boot() {
     await restoreSession(b.session, true);
   }
   if (b.openRequests.length) await openAbsolutePaths(b.openRequests);
-  // Launched with nothing to show: an empty tab to type in (the start screen is one Ctrl+W away).
-  else if (!b.workspace && b.startBlank) await openStartBlank();
   app.ready.value = true;
   document.documentElement.dataset.ready = 'true';
   mark('ready');

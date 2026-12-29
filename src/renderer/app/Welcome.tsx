@@ -93,9 +93,17 @@ export function Welcome() {
               </button>
             </>
           ) : (
-            <button class="se-btn primary large" onClick={() => void runCommand('workspace.open')} data-testid="open-folder">
-              <Icon name="folderOpen" size={18} /> Open folder
-            </button>
+            <>
+              <button class="se-btn primary large" onClick={() => void runCommand('workspace.open')} data-testid="open-folder">
+                <Icon name="folderOpen" size={18} /> Open folder
+              </button>
+              {/* Desktop only: without a folder the file is saved wherever the user says. */}
+              {app.backend.kind === 'electron' && (
+                <button class="se-btn large" onClick={() => void runCommand('file.newNote')} data-testid="new-file">
+                  <Icon name="filePlus" size={18} /> New file
+                </button>
+              )}
+            </>
           )}
         </div>
 

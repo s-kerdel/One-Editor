@@ -56,7 +56,13 @@ const caretLeave = ViewPlugin.fromClass(
 export function whitespaceEditor(): Extension {
   return [
     // Runs alongside paste.ts's own Mod-Shift-v (plain text); neither stops the other.
-    Prec.highest(keymap.of([{ key: 'Mod-Shift-v', run: () => ((rawUntil = Date.now() + 700), false) }])),
+    // A Mod-v right after it is a normal paste again (a Mod-Shift-v that read the clipboard itself never used the mark up).
+    Prec.highest(
+      keymap.of([
+        { key: 'Mod-v', run: () => ((rawUntil = 0), false) },
+        { key: 'Mod-Shift-v', run: () => ((rawUntil = Date.now() + 700), false) },
+      ]),
+    ),
     Prec.highest(EditorView.domEventHandlers({ paste: () => ((pasteAt = Date.now()), false) })),
     EditorView.clipboardInputFilter.of((text, state) => {
       if (Date.now() - pasteAt > 250) return text; // drag and drop: unchanged

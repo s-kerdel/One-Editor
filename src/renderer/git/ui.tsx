@@ -3,6 +3,7 @@
 // branch item only speaks up for a repository that is not trusted yet or gave no answer in time).
 import { GIT_TIMEOUT_TEXT, type GitBranch, type GitUnavailable } from '@shared/git';
 import { app } from '../app/app';
+import { prettyKey } from '../app/commands';
 import * as ui from '../app/ui';
 import { Icon, addIcons } from '../app/icons';
 import { copyText } from '../app/fileops';
@@ -94,7 +95,7 @@ export function branchMenuItems(store: GitStore, active: string | null): ui.Menu
       },
     },
     { label: 'Diff with last commit', icon: 'gitCompare', disabled: !active || !store.headKey(active), run: () => active && openFileDiff(store, active) },
-    { label: 'Open source control', icon: 'gitBranch', keys: 'Ctrl+Shift+G', run: openPane },
+    { label: 'Open source control', icon: 'gitBranch', keys: prettyKey('Mod-Shift-g'), run: openPane },
     { label: 'Stop trusting this folder', icon: 'lock', run: () => void stopTrusting(store) },
   ];
   if (b.upstream) items.push({ separator: true }, { label: `↑${b.ahead}  ↓${b.behind}  ${b.upstream}`, icon: 'gitBranch', disabled: true });

@@ -30,7 +30,7 @@ import { icon } from './widgets';
 import { installEditorIntegration, completionHost } from './integration';
 import { registerEditorCommands } from './palette';
 import { slashMenu } from './slash';
-import { pasteAndDrop } from './paste';
+import { pasteAndDrop, plainPaste } from './paste';
 import { frontmatterBody } from './frontmatter';
 import { FORMAT_TOOLBAR } from './toolbar';
 import { editorContextMenu } from './context-menu';
@@ -271,6 +271,7 @@ export function createEditor(parent: HTMLElement): EditorController {
     of(gitComp, gitExt(false)),
     indentGuides,
     gotoDefinition, // Ctrl/Cmd+click, F12 / Shift+F12 (the resolver is a lazy chunk)
+    plainPaste(), // Mod-Shift-v where the platform has no native paste for it (the macOS app)
     Prec.high(keymap.of([{ key: 'Tab', run: indentOrInsert, shift: indentLess }])),
     EditorView.editorAttributes.of({ class: 'se-codefile' }),
   ];

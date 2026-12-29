@@ -24,7 +24,7 @@ import type { Settings } from '../shared/api';
 import { AuditLog } from '../mcp/audit';
 import { Folder } from '../mcp/folders';
 import { JOURNAL_DIR, readGroup, revertGroup } from '../mcp/journal';
-import { ToolError } from '../mcp/protocol';
+import { ToolError, binWord } from '../mcp/protocol';
 import { tailLines } from '../mcp/audit';
 import {
   EMPTY_MCP_CONFIG,
@@ -195,7 +195,7 @@ export function foldersConfirm(q: FolderBatch, writes = q.writes !== false): Fol
   if (refused.length) parts.push(`Not added:\n${refused.join('\n')}`);
   parts.push(
     writes
-      ? 'Read-only: AI apps you set up can search and read them. Allow changes: they can also edit, move and delete notes there (to the Recycle Bin; each change can be reverted). Hidden files, key files and excluded folders stay invisible either way.'
+      ? `Read-only: AI apps you set up can search and read them. Allow changes: they can also edit, move and delete notes there (to the ${binWord()}; each change can be reverted). Hidden files, key files and excluded folders stay invisible either way.`
       : 'AI apps you set up can search and read them, not change them. Hidden files, key files and excluded folders stay invisible.',
   );
   const it = n === 1 ? `“${q.add[0].alias}”` : `these ${n} folders`;

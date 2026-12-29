@@ -359,7 +359,7 @@ export function Palette({ initial = '' }: { initial?: string }) {
             </>
           ))}
           {empty && <li class="se-pal-empty">{emptyText(mode, q)}</li>}
-          {indexDeferred.value && mode === 'files' && q.trim().length >= 3 && <li class="se-pal-empty">File contents are indexed on demand. Ctrl+Shift+F searches them.</li>}
+          {indexDeferred.value && mode === 'files' && q.trim().length >= 3 && <li class="se-pal-empty">File contents are indexed on demand. {prettyKey('Mod-Shift-f')} searches them.</li>}
           {asyncItems.loading && !flat.length && <li class="se-pal-empty">{indexingNote() ?? 'Searching…'}</li>}
         </ul>
         <div class="se-pal-foot">

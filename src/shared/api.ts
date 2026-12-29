@@ -217,8 +217,6 @@ export interface BootstrapData {
   recent: string[];
   /** Absolute paths queued at launch (e.g. `sec-edit C:\notes\todo.md`). */
   openRequests: string[];
-  /** The app's launch window: with nothing to show it opens a blank tab (a later new window: the start screen). */
-  startBlank?: boolean;
 }
 
 export interface BackendApi {

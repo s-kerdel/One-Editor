@@ -5,7 +5,7 @@ import './pdf.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { basename } from '@shared/paths';
 import { app } from '../app/app';
-import { addGlobalKeyFilter, eventToKey } from '../app/commands';
+import { addGlobalKeyFilter, eventToKey, prettyKey } from '../app/commands';
 import { addIcons, Icon } from '../app/icons';
 import { registerUiProcessSource } from '../app/process-explorer/sources';
 import { formatZoom } from './model';
@@ -186,7 +186,7 @@ export function PdfView({ path }: { path: string }) {
           </button>
         </span>
         <span class="se-pdf-spacer" />
-        <button class={`se-pdf-btn${findOpen ? ' on' : ''}`} title="Find in PDF (Ctrl+F)" aria-label="Find in PDF" onClick={() => (findOpen ? closeFind() : openFind())}>
+        <button class={`se-pdf-btn${findOpen ? ' on' : ''}`} title={`Find in PDF (${prettyKey('Mod-f')})`} aria-label="Find in PDF" onClick={() => (findOpen ? closeFind() : openFind())}>
           <Icon name="search" size={15} />
         </button>
         <button

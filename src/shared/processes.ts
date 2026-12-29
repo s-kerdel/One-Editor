@@ -75,14 +75,15 @@ export function parseProcStat(text: string, clkTck = 100, pageSize = 4096): Omit
   return { pid, ppid: n(4), pgid: n(5), tpgid: n(8), cpuMs: ((n(14) + n(15)) * 1000) / clkTck, startTicks: n(22), memBytes: n(24) * pageSize };
 }
 
-/** `ps -A -o pid=,ppid=,pgid=,tpgid=,%cpu=,rss=,command=` (macOS; Linux has /proc). rss in KiB. */
+/** `ps -A -o pid=,ppid=,pgid=,tpgid=,%cpu=,rss=,command=` (macOS; Linux has /proc). rss in KiB. %cpu follows the
+ *  user's locale ("0,1" in Dutch or German). */
 export function parsePs(out: string): ChildInfo[] {
   const rows: ChildInfo[] = [];
   for (const line of out.split('\n')) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+([\d.]+)\s+(\d+)\s+(.+)$/.exec(line);
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+([\d.,]+)\s+(\d+)\s+(.+)$/.exec(line);
     if (!m) continue;
     const args = m[7].trim();
-    rows.push({ pid: +m[1], ppid: +m[2], pgid: +m[3], tpgid: +m[4], cpuPct: +m[5], memBytes: +m[6] * 1024, memKind: 'RSS', comm: baseName(args.split(' ')[0]), args });
+    rows.push({ pid: +m[1], ppid: +m[2], pgid: +m[3], tpgid: +m[4], cpuPct: +m[5].replace(',', '.'), memBytes: +m[6] * 1024, memKind: 'RSS', comm: baseName(args.split(' ')[0]), args });
   }
   return rows;
 }

@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import type { GitActionResult } from '@shared/git';
 import { basename } from '@shared/paths';
 import { app } from '../app/app';
+import { prettyKey } from '../app/commands';
 import * as ui from '../app/ui';
 import { saveAll } from '../app/documents';
 import { copyText } from '../app/fileops';
@@ -76,6 +77,6 @@ export async function discard(s: GitStore, paths: string[], untracked: number): 
   const tracked = paths.length - untracked;
   const what = paths.length === 1 ? `“${basename(paths[0])}”` : plural(paths.length, 'file');
   const parts = [tracked ? `Changes to ${tracked === paths.length ? what : plural(tracked, 'file')} are lost.` : '', untracked ? `${untracked === paths.length ? what : plural(untracked, 'new file')} ${untracked === 1 ? 'goes' : 'go'} to the ${app.backend.os === 'win32' ? 'Recycle Bin' : 'trash'}.` : ''];
-  if (!(await ui.confirmDialog(`Discard changes in ${what}?`, parts.filter(Boolean).join(' ') + ' This cannot be undone with Ctrl+Z.', 'Discard', true))) return;
+  if (!(await ui.confirmDialog(`Discard changes in ${what}?`, parts.filter(Boolean).join(' ') + ` This cannot be undone with ${prettyKey('Mod-z')}.`, 'Discard', true))) return;
   await runGit(s, 'Discarding', () => git('discard', paths));
 }

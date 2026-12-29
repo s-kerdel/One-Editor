@@ -392,7 +392,7 @@ function Shortcuts({ query }: { query: string }) {
   return (
     <section data-section="shortcuts">
       <h3>Keyboard shortcuts</h3>
-      <p class="se-set-blurb">Read-only. Every command is also in the palette (Ctrl+Shift+P).</p>
+      <p class="se-set-blurb">Read-only. Every command is also in the palette ({prettyKey('Mod-Shift-p')}).</p>
       <table class="se-keytable" data-testid="shortcuts">
         <tbody>
           {rows.map((r) => {

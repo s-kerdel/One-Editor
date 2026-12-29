@@ -129,7 +129,7 @@ grep -n "keyword" docs/llm/09-reference*.md
 - **Pure `planLaunch()`** (`windows.ts`) for argv, `second-instance` and macOS `open-file`. Steps run one at a time (`serial()`): each sees the windows the one before made.
   - **folder:** the window that has it → `focus`; else `new-window`;
   - **file:** the window whose folder holds it (deepest; folders of the same launch count) → `open-files` (a tab); outside every folder → the window this launch brings to front, else the last focused one (an outside-file tab); no window → `new-window` with no folder (images / PDFs: their own folder). With no paths, the last folder reopens only if `startup.reopenFolder`;
-  - **no path:** first launch → the most recent folder; later (Windows taskbar Shift+click, Start menu, CLI) → a start-screen window.
+  - **no path:** first launch → the start screen (no tab), or the most recent folder with `startup.reopenFolder`; later (Windows taskbar Shift+click, Start menu, CLI) → a start-screen window.
 - One step per window, in launch order: the last one ends in front (`shownOrLater`, ≤ 3 s per window).
 - Files are vouched in the target window's gate, then sent (`app:openRequest` once booted, else `queueOpenRequest`).
 - The first window keeps the fast path: its backend starts opening the folder before `ready` (`prepareWindow`), geometry from `window-state.json`; launch timings and test hooks are the `first` window's only.
@@ -189,10 +189,12 @@ grep -n "keyword" docs/llm/09-reference*.md
 ### macOS
 
 - App menu File → New Window (`CmdOrCtrl+Shift+N`, `registerAccelerator: false`); `windowMenu` role lists the windows. Dock menu (`dockMenuTemplate`): New Window.
-- `activate` with no window (inside `serial()`) → `route([], true)`: like a fresh launch (the most recent folder).
+- File → Open Recent (`MENU_RECENTS` = 10 folders). A menu cannot be changed in place: `syncRecentMenu(ctx)` rebuilds it when the list differs (window focus, `rpc:openWorkspace`, `rpc:forgetRecent`), from that window's own backend (its last change counts before it is on disk).
+  - Click → `app:openRequest` to the window in front: the renderer's normal folder switch (unsaved-changes check). Shift, or no window → `routeLaunch`. An empty window always takes it.
+- `activate` with no window (inside `serial()`) → `route([], true)`: like a fresh launch.
 - `window-all-closed` keeps the app running unless quitting or restarting.
 - `open-file` before the first windows exist replaces this launch's plan (`earlyOpen` → `planFirst`); later it is routed like a second launch.
-- **Not verified on a Mac** (nor Windows taskbar Shift+click): implemented, but the tests run on Linux only.
+- **Not tested:** Windows taskbar Shift+click, macOS `open-file` and the Dock menu. The rest of the desktop suite runs on a Mac too (`05-testing-and-verify.md`).
 
 ### Known limit
 

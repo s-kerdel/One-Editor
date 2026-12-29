@@ -7,7 +7,7 @@
 // zen state, close flow and URL keys. MCP, the web server, the vault, the update check and the terminals are shared;
 // app-level reads (theme, frame, recent folders) go through `appState`, a backend without a folder.
 import './env-boot'; // first: drops SEC_EDIT_* hooks in a packaged build before any module reads them
-import { appMenuTemplate, dockMenuTemplate } from './app-menu';
+import { MENU_RECENTS, appMenuTemplate, dockMenuTemplate } from './app-menu';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, utilityProcess } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -193,7 +193,7 @@ function main() {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   else
     app.whenReady().then(() => {
-      Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ name: app.name, dev: !app.isPackaged, newWindow: (w) => void newWindow(registry.all().find((c) => c.win === w) ?? null) })));
+      setAppMenu([]); // the recent folders follow with the first window (syncRecentMenu)
       // Dock right-click: macOS lists the windows itself.
       app.dock?.setMenu(Menu.buildFromTemplate(dockMenuTemplate({ newWindow: () => void newWindow(null) })));
     });
@@ -486,7 +486,7 @@ function main() {
         buttons: ['Turn off', 'Cancel'],
         title: 'Turn off undo copies?',
         message: 'Stop keeping undo copies of AI changes?',
-        detail: 'Changes made from now on cannot be reverted in Settings → MCP server. Copies already kept stay until they expire. File deletes still keep a copy; deleted folders are restored from the Recycle Bin.',
+        detail: `Changes made from now on cannot be reverted in Settings → MCP server. Copies already kept stay until they expire. File deletes still keep a copy; deleted folders are restored from the ${process.platform === 'darwin' ? 'Trash' : 'Recycle Bin'}.`,
       }),
     confirmToken: (q) =>
       mcpConfirm(
@@ -526,6 +526,27 @@ function main() {
   let windowsReadyDone = () => {};
   /** The first launch's windows are registered: routing waits for them. */
   const windowsReady = new Promise<void>((r) => (windowsReadyDone = r));
+
+  // ---- macOS menu: File → Open Recent ----
+  const liveOf = (w: Electron.BaseWindow | undefined) => registry.all().find((c) => c.win === w) ?? null;
+  let menuRecents = '';
+  function setAppMenu(recent: string[]) {
+    menuRecents = recent.join('\0');
+    Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ name: app.name, dev: !app.isPackaged, recent, home: os.homedir(), newWindow: (w) => void newWindow(liveOf(w)), openRecent: (folder, w, inNew) => openRecent(liveOf(w), folder, inNew) })));
+  }
+  /** The menu shows the list as this window's backend has it: its own last change counts before it is on disk. */
+  async function syncRecentMenu(c: WindowCtx) {
+    if (process.platform !== 'darwin') return;
+    await c.initialOpen;
+    const recent = (await c.backend.recentWorkspaces()).slice(0, MENU_RECENTS);
+    if (recent.join('\0') !== menuRecents) setAppMenu(recent);
+  }
+  /** Same rule as inside the app: this window switches (its page asks about unsaved changes first); Shift, or no
+   *  window in front: routed like a folder opened from outside. An empty window always takes it. */
+  function openRecent(from: Live | null, folder: string, inNew: boolean) {
+    if (from && alive(from) && (!inNew || from.backend.root === null)) openFiles(from, [folder]);
+    else void routeLaunch([folder]).catch((err) => console.error('[sec-edit] open recent failed', err));
+  }
 
   /** Launch paths → existing ones, folder or file (async: no blocking stat on the main thread). */
   async function classify(paths: string[]): Promise<LaunchPath[]> {
@@ -623,7 +644,6 @@ function main() {
       pickFolder: async () => picked(await openDialog(parent(), { properties: ['openDirectory', 'createDirectory'] })),
       pickFile: async () => picked(await openDialog(parent(), { properties: ['openFile'] })),
       externalFiles: true,
-      startBlank: () => get().first,
       pickNewFile: async (name) => {
         const suggested = path.join(app.getPath('documents'), name);
         const stub = isTest ? process.env.SEC_EDIT_TEST_SAVE_PATH : undefined;
@@ -800,6 +820,7 @@ function main() {
           terminals.setWorkspace(ctx.backend.root, ctx.id);
           webServer.rootsChanged(registry.roots(), 'Opening another folder stopped the web server.');
         }
+        if (method === 'openWorkspace' || method === 'forgetRecent') void syncRecentMenu(ctx).catch(() => {});
         return { ok: true, result };
       } catch (err: any) {
         const code = err instanceof BackendFailure ? err.code : err?.code || 'EIO';
@@ -1007,7 +1028,10 @@ function main() {
       relaunch.cancelled();
     }
     c.zen.attach(w);
-    w.on('focus', () => registry.noteFocus(c.id));
+    w.on('focus', () => {
+      registry.noteFocus(c.id);
+      void syncRecentMenu(c).catch(() => {}); // another window or browser mode may have changed the list
+    });
     w.on('show', () => registry.noteFocus(c.id));
     // Electron hides the WCO buttons in full screen but keeps env(titlebar-area-*) reporting their area (the
     // CSS assumption "hidden → 0" is wrong): tell the renderer, which drops the reservations (html.fs-full).

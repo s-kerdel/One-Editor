@@ -295,7 +295,7 @@ export class TerminalManager {
         },
         openPath: (t) => this.openPath(t),
         onFind: () => this.d.onFind?.(),
-        onClipboardError: (what) => this.d.toast(what === 'copy' ? 'Could not copy to the clipboard' : 'The clipboard could not be read. Try Ctrl+Shift+V', 'error'),
+        onClipboardError: (what) => this.d.toast(what === 'copy' ? 'Could not copy to the clipboard' : `The clipboard could not be read. Try ${this.d.os === 'darwin' ? 'Cmd+V' : 'Ctrl+Shift+V'}`, 'error'),
       });
       if (visible) {
         this.mount(view);

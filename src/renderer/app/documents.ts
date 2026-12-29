@@ -190,24 +190,6 @@ function docFromFile(path: string, f: FileData): DocState {
   return doc;
 }
 
-/** The empty tab of an empty start: it gives way to the first file opened, as long as nothing was typed. */
-let startBlank: string | null = null;
-export async function openStartBlank() {
-  if (app.tabs.peek().length) return;
-  await newScratch();
-  startBlank = app.activePath.peek();
-}
-function dropStartBlank(next: string) {
-  const id = startBlank;
-  if (!id || id === next) return;
-  startBlank = null;
-  if (isScratchPath(next) || app.docs.get(id)?.dirty.peek() !== false) return;
-  app.tabs.value = app.tabs.peek().filter((t) => t.path !== id);
-  ui.mru.value = ui.mru.peek().filter((p) => p !== id);
-  app.editor?.close(id);
-  app.docs.delete(id);
-}
-
 export async function openFile(path: string, reveal?: RevealTarget) {
   const doc = await loadDoc(path);
   if (!doc) return;
@@ -220,7 +202,6 @@ export async function openFile(path: string, reveal?: RevealTarget) {
     app.tabs.value = tabs;
   }
   app.activePath.value = path;
-  dropStartBlank(path);
   touchMru(path);
   if (!doc.binary || doc.asText) {
     await editorReady;

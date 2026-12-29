@@ -7,6 +7,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { MAX_BINARY_BYTES } from '@shared/api';
 import { isMarkdown } from '@shared/paths';
 import { app } from '../app/app';
+import { prettyKey } from '../app/commands';
 import { insertNode } from '../app/tree-model';
 import { docPath } from './host';
 import { inCodeContext } from './mdkeys';
@@ -121,6 +122,14 @@ let plainUntil = 0;
 let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 let swallowUntil = 0;
 
+/** The late native paste of a Mod-Shift-v whose text is already in: dropped, once. */
+function swallowed(e: ClipboardEvent): boolean {
+  if (Date.now() >= swallowUntil) return false;
+  swallowUntil = 0;
+  e.preventDefault();
+  return true;
+}
+
 function consumePlain(): boolean {
   const on = Date.now() < plainUntil;
   plainUntil = 0;
@@ -138,18 +147,21 @@ export async function pastePlainText(view: EditorView): Promise<boolean> {
     view.focus();
     return true;
   } catch {
-    app.toast('Clipboard is not accessible. Use Ctrl+Shift+V', 'info');
+    app.toast(`Clipboard is not accessible. Use ${prettyKey('Mod-Shift-v')}`, 'info');
     return false;
   }
 }
 
 const plainKey = Prec.high(
   keymap.of([
+    // A paste of its own, however soon after a Mod-Shift-v: never taken for that one's late event.
+    { key: 'Mod-v', run: () => ((swallowUntil = 0), false) },
     {
       key: 'Mod-Shift-v',
       run: (view) => {
         // Let the browser's native "paste and match style" fire a paste event; we just mark it plain.
-        // Electron without an Edit menu has no such binding: fall back to reading the clipboard.
+        // Electron without an Edit menu has no such binding, and macOS binds another chord to it: fall back to
+        // reading the clipboard.
         plainUntil = Date.now() + 600;
         if (fallbackTimer) clearTimeout(fallbackTimer);
         fallbackTimer = setTimeout(() => {
@@ -196,10 +208,7 @@ const handlers = EditorView.domEventHandlers({
   paste(e, view) {
     const dt = e.clipboardData;
     if (!dt || !isMarkdown(view.state.facet(docPath))) return false;
-    if (Date.now() < swallowUntil) {
-      e.preventDefault();
-      return true;
-    }
+    if (swallowed(e)) return true;
     const plain = consumePlain();
     if (plain) return false; // CodeMirror inserts text/plain
     const images = filesFrom(dt, true);
@@ -253,4 +262,9 @@ const handlers = EditorView.domEventHandlers({
 
 export function pasteAndDrop(): Extension {
   return [plainKey, handlers];
+}
+
+/** Code files: Mod-Shift-v only (CodeMirror pastes the rest itself). */
+export function plainPaste(): Extension {
+  return [plainKey, EditorView.domEventHandlers({ paste: (e) => swallowed(e) || (consumePlain(), false) })];
 }

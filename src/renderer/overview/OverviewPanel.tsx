@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import { basename, dirname, isMarkdown, stem } from '@shared/paths';
 import { languageForFence } from '@shared/languages';
 import { app } from '../app/app';
+import { prettyKey } from '../app/commands';
 import * as ui from '../app/ui';
 import { FileIcon, Icon, isImagePath } from '../app/icons';
 import { findNode } from '../app/tree-model';
@@ -201,7 +202,7 @@ function OutlineSection({ path, model }: { path: string; model: DocModel }) {
           </div>
         );
       })}
-      {rows.length > MAX_ROWS && <Hint>{(rows.length - MAX_ROWS).toLocaleString()} more. Use Ctrl+Shift+O to search them.</Hint>}
+      {rows.length > MAX_ROWS && <Hint>{(rows.length - MAX_ROWS).toLocaleString()} more. Use {prettyKey('Mod-Shift-o')} to search them.</Hint>}
     </>
   ));
   return (
@@ -260,7 +261,7 @@ function CodeBlocksSection({ path, model }: { path: string; model: DocModel }) {
         data-key={`b${b.line}`}
         data-i={i}
         data-line={b.line}
-        title={`${b.note ? `${b.note}\n` : ''}${b.label}\n\nLine ${b.line + 1} · ${b.lines} ${b.lines === 1 ? 'line' : 'lines'} · Enter: jump · Ctrl+C: copy`}
+        title={`${b.note ? `${b.note}\n` : ''}${b.label}\n\nLine ${b.line + 1} · ${b.lines} ${b.lines === 1 ? 'line' : 'lines'} · Enter: jump · ${prettyKey('Mod-c')}: copy`}
         onClick={() => jumpTo(path, b.lines ? b.line + 1 : b.line)}
       >
         <span class={`se-ov-lang${toneOf(b.lang)}`}>{b.lang || 'text'}</span>

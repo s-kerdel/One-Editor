@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { app } from '../app/app';
 import { addIcons, Icon } from '../app/icons';
 import '../app/icon-pack'; // copy
-import { registerCommands, runCommand } from '../app/commands';
+import { prettyKey, registerCommands, runCommand } from '../app/commands';
 import * as ui from '../app/ui';
 import { copyText } from '../app/fileops';
 import { STOPPED, optionsFromSettings, type WebServerOptions, type WebServerReply, type WebServerStatus, type WebServerUrl } from '@shared/web-server';
@@ -186,7 +186,7 @@ function Limits() {
   );
 }
 
-const HOW_TO_STOP = 'Click Stop server, run “Stop web server” (Ctrl+Shift+P), or quit sec-edit. Opening another folder stops it too.';
+const HOW_TO_STOP = `Click Stop server, run “Stop web server” (${prettyKey('Mod-Shift-p')}), or quit sec-edit. Opening another folder stops it too.`;
 
 const accessLabel = (s: WebServerStatus) => {
   const a = s.access ?? optionsFromSettings(app.settings.value).access;

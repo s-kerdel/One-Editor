@@ -80,6 +80,7 @@ Find a rule there with: `grep -n "keyword" docs/llm/09-reference*.md`.
 - **DON'T** bind a global key the editor or the shell already uses (`Mod-b`, `Mod-f`, `Ctrl-r`, ...).
 - **DON'T** bind `F12` to DevTools: it is Go to definition.
 - **DON'T** add a macOS menu accelerator without Cmd (`src/main/app-menu.ts`).
+- **DON'T** write a chord in UI text (`Ctrl+S`): `prettyKey('Mod-s')` shows `⌘S` on a Mac. Same for the bin: `trashName()` / `binWord()`.
 - Terminal focused: only `APP_KEYS_IN_TERMINAL` reach the app. Add a key there only if it must beat the shell.
 
 ## 8. Styling

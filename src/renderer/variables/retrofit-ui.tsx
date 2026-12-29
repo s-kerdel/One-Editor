@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { isMarkdown } from '@shared/paths';
 import { app } from '../app/app';
+import { prettyKey } from '../app/commands';
 import { editFiles, undoReplace } from '../search/replaceFiles';
 import { lookup, MASK, targetFields } from './resolve';
 import { addedTargetName, findValues, groupHits, placeholderEdits, planRows, secretPrefix, type RetroHit, type RetroRow } from './retrofit';
@@ -87,7 +88,7 @@ async function apply(ctx: string, sc: Scan, picked: ReadonlySet<string>): Promis
     const to = new Map(rows.map((r) => [r.value, ph(r)]));
     const edits = hits.filter((h) => to.has(h.value)).map((h) => ({ from: h.from, to: h.to, insert: to.get(h.value)! }));
     app.editor.applyChanges(path, edits); // one transaction = one undo step
-    return void app.toast(`Replaced ${plural(edits.length, 'value')}. Ctrl+Z brings them back`, 'success', 4000);
+    return void app.toast(`Replaced ${plural(edits.length, 'value')}. ${prettyKey('Mod-z')} brings them back`, 'success', 4000);
   }
 
   // One pass per note, from the hit positions in its CURRENT text (as note mode): a value is never replaced

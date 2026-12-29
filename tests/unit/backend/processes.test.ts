@@ -25,6 +25,14 @@ describe('parsing', () => {
     ]);
   });
 
+  it('macOS ps in a locale with a decimal comma (nl_NL, de_DE): every row still counts', () => {
+    const rows = parsePs('    1     0     1    0   0,1  25408 /sbin/launchd\n  780   777   780  780  99,1   2048 sleep 600\n');
+    expect(rows.map((r) => [r.pid, r.comm, r.cpuPct])).toEqual([
+      [1, 'launchd', 0.1],
+      [780, 'sleep', 99.1],
+    ]);
+  });
+
   it('Windows helper output: private bytes preferred, 100 ns CPU units → ms; junk lines ignored', () => {
     const out = 'garbage\r\n1200\t4\tsec-edit.exe\t300000000\t250000000\t50000000\t150000000\t"C:\\Program Files\\sec-edit\\sec-edit.exe"\r\n1300\t1200\tpwsh.exe\t80000000\t0\t10000\t20000\tpwsh -NoLogo\r\n';
     const [a, b] = parseWinProcs(out);

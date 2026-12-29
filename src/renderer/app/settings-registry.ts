@@ -1,7 +1,7 @@
 // Declarative list of every user setting: one entry drives the control, its description, the
 // search index and reset-to-default. Pure (no DOM, no app singleton) so it is unit-testable.
 import { DEFAULT_SETTINGS } from '@shared/api';
-import { normalizeKey } from './commands';
+import { normalizeKey, prettyKey } from './commands';
 import { TERMINAL_SECTION, TERMINAL_SETTING_DEFS } from '../terminal/settings';
 
 export type SectionId = 'appearance' | 'editor' | 'files' | 'search' | 'formatting' | 'links' | 'attachments' | 'preview' | 'export' | 'variables' | 'terminal' | 'webserver' | 'mcp' | 'updates' | 'shortcuts';
@@ -302,7 +302,7 @@ const defs: Draft[] = [
     section: 'appearance',
     group: 'Zen mode',
     label: 'Full screen',
-    description: 'Zen mode (Ctrl+Alt+Z) fills the screen. Off: the window keeps its size.',
+    description: `Zen mode (${prettyKey('Mod-Alt-z')}) fills the screen. Off: the window keeps its size.`,
     keywords: ['zen', 'distraction free', 'focus', 'fullscreen', 'full screen', 'f11', 'writing'],
     default: true,
     control: { type: 'toggle' },
@@ -416,7 +416,7 @@ const defs: Draft[] = [
     section: 'editor',
     group: 'Trailing whitespace',
     label: 'Trim pasted text in notes',
-    description: 'Strip trailing spaces from each pasted line (terminal padding). Ctrl+Shift+V pastes as copied.',
+    description: `Strip trailing spaces from each pasted line (terminal padding). ${prettyKey('Mod-Shift-v')} pastes as copied.`,
     keywords: ['trailing', 'spaces', 'whitespace', 'paste', 'terminal', 'strip', 'markdown'],
     default: true,
     control: { type: 'toggle' },
@@ -508,7 +508,7 @@ const defs: Draft[] = [
     default: null,
     control: { type: 'associations' },
   },
-  { key: 'startup.reopenFolder', section: 'files', label: 'Reopen the last folder at startup', description: 'Off: One starts empty. A file opened from your desktop always opens on its own.', keywords: ['recent', 'startup', 'launch', 'restore', 'empty'], default: false, control: { type: 'toggle' }, desktopOnly: true },
+  { key: 'startup.reopenFolder', section: 'files', label: 'Reopen the last folder at startup', description: 'Off: One opens on the start screen. A file opened from your desktop always opens on its own.', keywords: ['recent', 'startup', 'launch', 'restore', 'empty'], default: false, control: { type: 'toggle' }, desktopOnly: true },
   { key: 'confirmDelete', section: 'files', label: 'Confirm before deleting', description: 'Ask before moving files to the trash.', keywords: ['trash', 'recycle bin', 'remove'], default: D.confirmDelete ?? true, control: { type: 'toggle' } },
   {
     key: 'git.enabled',
@@ -633,7 +633,7 @@ const defs: Draft[] = [
     key: 'formatOnSave',
     section: 'formatting',
     label: 'Format on save',
-    description: 'Format when you press Ctrl+S. Autosaves never reformat.',
+    description: `Format when you press ${prettyKey('Mod-s')}. Autosaves never reformat.`,
     keywords: ['prettier', 'beautify', 'autoformat'],
     default: D.formatOnSave,
     control: { type: 'toggle' },

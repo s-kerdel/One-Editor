@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { appMenuTemplate, dockMenuTemplate } from '../../../src/main/app-menu';
+import { MENU_RECENTS, appMenuTemplate, dockMenuTemplate } from '../../../src/main/app-menu';
 
-const T = (dev: boolean, newWindow: (w: unknown) => void = () => {}) => appMenuTemplate({ name: 'One', dev, newWindow });
+const T = (dev: boolean, newWindow: (w: unknown) => void = () => {}, more: Partial<Parameters<typeof appMenuTemplate>[0]> = {}) => appMenuTemplate({ name: 'One', dev, newWindow, recent: [], home: '/Users/me', openRecent: () => {}, ...more });
 const flat = (t: unknown[]): Record<string, unknown>[] => t.flatMap((i) => [i as Record<string, unknown>, ...(Array.isArray((i as { submenu?: unknown }).submenu) ? flat((i as { submenu: unknown[] }).submenu) : [])]);
 
 describe('macOS app menu', () => {
@@ -37,6 +37,32 @@ describe('macOS app menu', () => {
     const win = { id: 7 };
     (item.click as (i: unknown, w: unknown) => void)({}, win);
     expect(asked).toEqual([win]);
+  });
+  describe('File → Open Recent', () => {
+    const recentOf = (recent: string[], openRecent: (...a: unknown[]) => void = () => {}) => {
+      const file = T(false, undefined, { recent, openRecent }).find((m) => m.label === 'File') as { submenu: Record<string, any>[] };
+      expect(file.submenu.map((i) => i.label).slice(0, 2)).toEqual(['New Window', 'Open Recent']); // right below New Window
+      return file.submenu[1];
+    };
+    it('lists the folders newest first, "~" for home, "&" kept, without a key; greyed out when empty', () => {
+      const item = recentOf(['/Users/me/work/R&D', '/Volumes/x', '/Users/me2/y', '/Users/me']);
+      expect(item.enabled).toBe(true);
+      expect(item.submenu.map((i: any) => i.label)).toEqual(['~/work/R&&D', '/Volumes/x', '/Users/me2/y', '~']);
+      expect(item.submenu.every((i: any) => i.accelerator === undefined)).toBe(true);
+      expect(recentOf([]).enabled).toBe(false);
+      expect(recentOf(Array.from({ length: 20 }, (_, i) => `/f${i}`)).submenu).toHaveLength(MENU_RECENTS);
+    });
+    it('a click hands over the folder and the window in front; Shift asks for a new window', () => {
+      const asked: unknown[][] = [];
+      const [first] = recentOf(['/Users/me/a&b'], (...a) => asked.push(a)).submenu;
+      const win = { id: 3 };
+      first.click({}, win, { shiftKey: false });
+      first.click({}, undefined, { shiftKey: true });
+      expect(asked).toEqual([
+        ['/Users/me/a&b', win, false],
+        ['/Users/me/a&b', undefined, true],
+      ]);
+    });
   });
   it('Window menu role (macOS lists the windows) and a Dock menu with New Window', () => {
     expect(T(false).some((m) => m.role === 'windowMenu')).toBe(true);

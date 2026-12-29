@@ -8,6 +8,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import { basename, normalize } from '@shared/paths';
 import { app } from '../app/app';
+import { isMac } from '../app/commands';
 import { findPathCandidates } from '../terminal/links';
 import { pastedText, pasteIsRaw } from '../whitespace/cm';
 import { richPasteText } from '../editor/paste';
@@ -363,7 +364,7 @@ function buildLogLinks(view: EditorView): DecorationSet {
           if (line.to < from || line.from > to) continue;
           for (const c of findPathCandidates(line.text)) {
             const file = workspaceFile(c.path);
-            if (file) out.push(Decoration.mark({ class: 'se-log-link', attributes: { 'data-file': file, 'data-at': `${c.line ?? 1}:${c.col ?? 1}`, title: `${file}${c.line ? `:${c.line}` : ''} (Ctrl+click to open)` } }).range(line.from + c.start, line.from + c.end));
+            if (file) out.push(Decoration.mark({ class: 'se-log-link', attributes: { 'data-file': file, 'data-at': `${c.line ?? 1}:${c.col ?? 1}`, title: `${file}${c.line ? `:${c.line}` : ''} (${isMac ? 'Cmd' : 'Ctrl'}+click to open)` } }).range(line.from + c.start, line.from + c.end));
           }
         }
         return false;

@@ -102,7 +102,6 @@ export interface ServiceHooks {
   pickFolder?: () => Promise<string | null>;
   /** Native file picker; absent in server mode. */
   pickFile?: () => Promise<string | null>;
-  startBlank?: () => boolean;
   /** Save dialog for a new file anywhere (desktop). */
   pickNewFile?: (name: string) => Promise<string | null>;
   /** Move to OS trash (Electron shell.trashItem). Falls back to the platform trash, then fails with ETRASH. */
@@ -288,7 +287,6 @@ export class BackendService {
       session,
       recent,
       openRequests: this.openRequests.splice(0),
-      startBlank: this.hooks.startBlank?.(),
     };
   }
 

@@ -3,6 +3,7 @@
 // "problems only" switch. Every field came from the audit log (another process) through main: shown as text.
 import { useState } from 'preact/hooks';
 import type { McpActivity } from '@shared/mcp';
+import { isMac } from '../app/commands';
 
 /** Calls shown before "Show all N calls". */
 export const FEW = 5;
@@ -30,7 +31,7 @@ const CODE_SAY: Record<string, string> = {
   ENODATA: 'no undo copy kept',
   EBUSY: 'busy, retry',
   EALREADY: 'already done',
-  ETRASH: 'no Recycle Bin',
+  ETRASH: isMac ? 'no Trash' : 'no Recycle Bin',
   ENOSPC: 'disk full',
   EIO: 'could not complete',
 };
@@ -112,7 +113,7 @@ function CallRow({ r, now, revert }: { r: McpActivity; now: number; revert: (r: 
       ) : r.ok && r.note ? (
         // No undo copy (a deleted folder): say where it can come back from instead of a Revert button.
         <span class="se-mcp-undo se-mcp-reverted" data-testid="mcp-call-note" title={r.note}>
-          Recycle Bin
+          {/\bTrash\b/.test(r.note) ? 'Trash' : 'Recycle Bin'}
         </span>
       ) : null}
       {open && (
