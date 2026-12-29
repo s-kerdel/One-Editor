@@ -1,7 +1,7 @@
 // QA journey 8 — Electron smoke: launch with a folder + a file, write a command, save, find it again,
 // relaunch and find everything where it was left.
 import fsp from 'node:fs/promises';
-import { test, expect, path } from './fixture';
+import { test, expect, fs, path } from './fixture';
 
 const CMD = 'kubectl rollout undo deployment/web --to-revision=3';
 
