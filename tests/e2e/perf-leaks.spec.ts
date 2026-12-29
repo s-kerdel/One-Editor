@@ -15,19 +15,19 @@ async function cycle(page: Page, notes: string[], i: number) {
   await page.evaluate(async (list) => {
     for (const p of list) await (window as any).__secEdit.closeTab(p);
   }, notes);
-  await press(page, 'Control+Shift+p', 100);
+  await press(page, 'ControlOrMeta+Shift+p', 100);
   await page.keyboard.type('toggle');
   await press(page, 'Escape');
-  await press(page, 'Control+,', 120);
+  await press(page, 'ControlOrMeta+,', 120);
   await press(page, 'Escape');
-  await press(page, 'Control+Alt+g', 200);
+  await press(page, 'ControlOrMeta+Alt+g', 200);
   await press(page, 'Escape');
   await page.evaluate((p) => (window as any).__secEdit.openFile(p), notes[0]);
   await page.waitForTimeout(60);
-  await press(page, 'Control+Alt+b', 100);
-  await press(page, 'Control+e', 120);
-  await press(page, 'Control+e', 120);
-  await press(page, 'Control+Alt+b', 60);
+  await press(page, 'ControlOrMeta+Alt+b', 100);
+  await press(page, 'ControlOrMeta+e', 120);
+  await press(page, 'ControlOrMeta+e', 120);
+  await press(page, 'ControlOrMeta+Alt+b', 60);
   await page.evaluate(async (q) => {
     const a = (window as any).__secEdit;
     for (const id of ['search', 'outline', 'backlinks', 'tags', 'files']) {

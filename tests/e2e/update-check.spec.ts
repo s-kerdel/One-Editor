@@ -10,14 +10,14 @@ test('browser build: no security-updates commands, settings or chunk', async ({ 
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/Popups-[\w-]+\.js$/.test(e.name)))).toBe(true);
   await page.waitForTimeout(300);
 
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   await input.fill('>security updates');
   await expect(page.locator('.se-pal-item[data-command-id^="updates."]')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(page.locator('[data-testid="settings"]')).toBeVisible();
   await expect(page.locator('[data-nav="updates"]')).toHaveCount(0);
   await expect(page.locator('[data-row="updates.check"], [data-testid="updates-settings"], [data-testid="updates-shield"]')).toHaveCount(0);

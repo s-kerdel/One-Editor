@@ -7,6 +7,7 @@ import fsp from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect, path } from './fixture';
 import { trustRepo } from '../git-helpers';
+import { BASH_RC } from '../platform';
 
 const CYCLES = 200;
 
@@ -44,13 +45,13 @@ async function cycle(page: Page, notes: string[]) {
   await page.locator('[data-panel="files"]').click();
   // reading view and split preview on a note
   await page.evaluate((p) => (window as any).__secEdit.openFile(p), notes[0]);
-  for (const key of ['Control+e', 'Control+e', 'Control+Backslash', 'Control+Backslash']) {
+  for (const key of ['ControlOrMeta+e', 'ControlOrMeta+e', 'ControlOrMeta+Backslash', 'ControlOrMeta+Backslash']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(40);
   }
   await page.evaluate((p) => (window as any).__secEdit.closeTab(p), notes[0]);
   // settings
-  await page.keyboard.press('Control+Comma');
+  await page.keyboard.press('ControlOrMeta+Comma');
   await expect(page.locator('.se-settings')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-settings')).toHaveCount(0);
@@ -64,7 +65,7 @@ test(`${CYCLES} cycles of tabs, terminals, git pane, preview and settings: no he
   trustRepo(el.ws); // the user's "Trust" (no git runs in a folder without it)
   const home = path.join(el.tmp, 'home');
   await fsp.mkdir(home, { recursive: true });
-  await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+  await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
   const { app, page } = await el.launch([el.ws], { env: { SHELL: '/bin/bash', HOME: home } });
   await page.waitForFunction(() => (window as any).__secEditSearch?.status.value === 'ready', null, { timeout: 60000 });
   await expect(page.locator('[data-panel="git"]')).toBeVisible({ timeout: 20000 });

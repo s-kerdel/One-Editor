@@ -15,7 +15,7 @@ const cornerIds = (page: Page) => corner(page).evaluate((c) => [...c.children].m
 const liveFiles = (userData: string) => fs.readdirSync(path.join(userData, 'mcp-live')).filter((f) => f.endsWith('.json'));
 
 async function runCommand(page: Page, text: string, id: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type(text);
   await expect(page.locator('.se-pal-item').first()).toHaveAttribute('data-command-id', id);
   await page.keyboard.press('Enter');
@@ -36,7 +36,7 @@ test('MCP icon: on → muted; a live session → green + pulse on a call; sessio
   await expect(corner(page)).toHaveCount(0);
 
   // On (asks first) + a shared folder: the icon is there, muted.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-nav="mcp"]').click();
   await page.locator('[data-testid="mcp-enable"]').click();
   await expect(page.locator('[data-testid="mcp-state"]')).toHaveAttribute('data-on', 'yes');
@@ -111,7 +111,7 @@ test('MCP icon: on → muted; a live session → green + pulse on a call; sessio
   expect(liveFiles(el.userData)).toEqual([]);
 
   // Off: gone, and the corner (with its │) with it.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-nav="mcp"]').click();
   await page.locator('[data-testid="mcp-enable"]').click();
   await expect(page.locator('[data-testid="mcp-state"]')).toHaveAttribute('data-on', 'no');

@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 import { cursorTo, openNote } from './editor-helpers';
+import { REDO } from './platform';
 
 const SHOTS = path.resolve('.tmp/vars/shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -23,12 +24,12 @@ async function setup(page: Page, ws: { root: string; open(p: Page): Promise<void
   });
   await openNote(page, 'ops/paste.md', 'Intro');
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
 }
 
 async function paste(page: Page, text: string) {
   await page.evaluate((t) => navigator.clipboard.writeText(t), text);
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press('ControlOrMeta+v');
 }
 
 const chip = (page: Page) => page.getByTestId('paste-chip');
@@ -75,7 +76,7 @@ test.describe('smart paste', () => {
     await paste(page, '10.0.0.5');
     await chip(page).getByRole('button', { name: '{{dc01.ip}}' }).click();
     await expect.poll(() => content(page)).toBe('Intro\n\n{{dc01.ip}}');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => content(page)).toBe('Intro\n\n');
     // Inside a code block too (nothing else is offered there).
     await paste(page, '```bash\nping\n```');
@@ -107,9 +108,9 @@ test.describe('smart paste', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => content(page)).toContain('login {{user}} at 10.0.0.77');
     await expect.poll(() => ws.read('variables.md')).toContain('# shared\nvars:\n  domain: corp.local\n  user: administrator\n');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => content(page)).toBe(before);
-    await page.keyboard.press('Control+y');
+    await page.keyboard.press(REDO);
     await expect.poll(() => content(page)).toContain('login {{user}} at');
 
     await rightClick(page, '10.0.0.77');
@@ -142,7 +143,7 @@ test.describe('smart paste', () => {
     await page.screenshot({ path: path.join(SHOTS, 'paste-chip-dark.png') });
     await chip(page).getByRole('button', { name: 'JSON block' }).click();
     await expect.poll(() => content(page)).toBe('Intro\n\n```json\n{\n  "name": "web01",\n  "ports": [\n    80,\n    443\n  ]\n}\n```');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => content(page)).toBe('Intro\n\n');
     await paste(page, '[1,2]');
     await expect(chip(page)).toBeVisible();
@@ -157,7 +158,7 @@ test.describe('smart paste', () => {
     // Esc is not taken from the rest of the app: ONE press closes the chip and the find bar.
     await paste(page, '[4]');
     await expect(chip(page)).toBeVisible();
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('.cm-search input[name=search]')).toBeFocused();
     await expect(chip(page)).toBeVisible();
     await page.keyboard.press('Escape');
@@ -181,7 +182,7 @@ test.describe('smart paste', () => {
     await expect(page.locator('.cm-content .se-var[data-var="host"]')).toHaveText('api.corp.local');
     // And the plain formatted variant.
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await paste(page, 'curl https://example.com -H "X: 1"');
     await chip(page).getByRole('button', { name: 'Formatted curl' }).click();
@@ -193,13 +194,13 @@ test.describe('smart paste', () => {
     await paste(page, 'host\tip\nDC01\t10.0.0.10');
     await chip(page).getByRole('button', { name: 'Markdown table' }).click();
     await expect.poll(() => content(page)).toBe('Intro\n\n| host | ip |\n| --- | --- |\n| DC01 | 10.0.0.10 |');
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await paste(page, 'select id,name from users where id=1');
     await chip(page).getByRole('button', { name: 'Formatted SQL' }).click();
     await expect.poll(() => content(page)).toContain('```sql\nSELECT\n  id,\n  name\nFROM\n  users\nWHERE\n  id = 1\n```');
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await paste(page, 'Error: boom\n    at run (code/app.ts:3:5)\n    at main (code/app.ts:1:1)');
@@ -207,7 +208,7 @@ test.describe('smart paste', () => {
     await expect.poll(() => content(page)).toContain('```log\nError: boom\n    at run (code/app.ts:3:5)');
     const link = page.locator('.se-log-link').first();
     await expect(link).toHaveAttribute('data-file', 'code/app.ts');
-    await link.click({ modifiers: ['Control'] });
+    await link.click({ modifiers: ['ControlOrMeta'] });
     await expect.poll(() => page.evaluate(() => (window as any).__secEdit.activePath.value)).toBe('code/app.ts');
     await expect.poll(() => page.evaluate(() => (window as any).__secEdit.editor.getCursor().line)).toBe(2);
   });
@@ -223,7 +224,7 @@ test.describe('smart paste', () => {
     await ws.write('ops/data.json', '{\n  "name": "web01"\n}\n');
     await openNote(page, 'ops/data.json', 'web01');
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await paste(page, '{"name":"web01","ports":[80,443]}');
     await expect.poll(() => content(page)).toContain('"ports":[80,443]');
     await page.waitForTimeout(400);
@@ -231,7 +232,7 @@ test.describe('smart paste', () => {
     // And inside a code block of a note: only a secret is offered there, re-fencing JSON makes no sense.
     await openNote(page, 'ops/paste.md', 'Intro');
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await paste(page, '```json\n\n```');
     await cursorTo(page, { after: '```json\n' });
     await paste(page, '{"name":"web01"}');
@@ -252,7 +253,7 @@ test.describe('smart paste', () => {
     });
     await chip(page).getByRole('button', { name: 'Code block (typescript)' }).click();
     await expect.poll(() => content(page)).toBe('Intro\n\n```typescript\nconst a = 1;\nconst b = 2;\n```');
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await page.keyboard.type('token: ');

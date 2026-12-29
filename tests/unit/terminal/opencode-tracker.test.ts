@@ -367,7 +367,8 @@ describe('tracker', () => {
     expect(leaked).toEqual([]);
   });
 
-  it.skipIf(process.platform === 'win32')('WSL serve script (real bash): reports the link-free folder; closing stdin ends the server AND what it started', async () => {
+  // Linux only: the script runs inside WSL and needs setsid, which macOS does not have.
+  it.skipIf(process.platform !== 'linux')('WSL serve script (real bash): reports the link-free folder; closing stdin ends the server AND what it started', async () => {
     const f = await fake();
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oc-wsl-')));
     const link = dir + "-link it's $(touch pwned)"; // the folder reaches the script as ONE_CWD only

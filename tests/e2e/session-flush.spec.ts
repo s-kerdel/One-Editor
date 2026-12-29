@@ -19,7 +19,7 @@ test('switching tabs then refreshing immediately restores the new active tab', a
 
 test('a setting changed right before a refresh survives it', async ({ page, ws }) => {
   await ws.open(page);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.getByTestId('settings').locator('[data-setting="contentWidth"] [data-value="wide"]').click();
   await page.reload();
   await page.waitForSelector('html[data-ready="true"]', { state: 'attached' });

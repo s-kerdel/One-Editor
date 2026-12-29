@@ -47,7 +47,7 @@ test(`switching notes with Connections open (${NOTES} notes) stays under ${FRAME
   const notes = Array.from({ length: 30 }, (_, k) => notePath((k * 331) % NOTES));
   const open = (p: string) => page.evaluate((f) => (window as any).__secEdit.openFile(f), p);
   await open(notes[0]);
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   await expect(page.locator('aside.se-overview [data-sub="cn-in"]')).toBeVisible({ timeout: 15000 });
   // Shown: everything (graph, mentions) the way a user has it.
   const settle = (p: string) =>
@@ -105,7 +105,7 @@ test(`opening Backlinks and Connections right after indexing (${NOTES} notes): n
   await page.evaluate((f) => (window as any).__secEdit.openFile(f), notePath(17));
   await page.locator('.se-nav-btn[data-panel="backlinks"]').click();
   await page.waitForTimeout(100);
-  if (!(await page.locator('aside.se-overview [data-sub="cn-in"]').isVisible())) await page.keyboard.press('Control+Alt+b');
+  if (!(await page.locator('aside.se-overview [data-sub="cn-in"]').isVisible())) await page.keyboard.press('ControlOrMeta+Alt+b');
   await expect(page.locator('aside.se-overview [data-sub="cn-in"]')).toBeVisible({ timeout: 15000 });
   // Derive finished → the panels show every backlink.
   await page.waitForFunction(() => !(window as any).__secEdit.knowledge.isBuilding(), null, { timeout: 60_000, polling: 50 });
@@ -126,7 +126,7 @@ test(`creating and deleting notes with Connections open (${NOTES} notes): each i
   await page.evaluate((f) => (window as any).__secEdit.openFile(f), open);
   await page.waitForTimeout(300);
   // The overview's open state is remembered per workspace (an earlier test may have opened it).
-  if (!(await page.locator('aside.se-overview [data-sub="cn-in"]').isVisible())) await page.keyboard.press('Control+Alt+b');
+  if (!(await page.locator('aside.se-overview [data-sub="cn-in"]').isVisible())) await page.keyboard.press('ControlOrMeta+Alt+b');
   await expect(page.locator('aside.se-overview [data-sub="cn-in"]')).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => !(window as any).__secEdit.knowledge.isBuilding(), null, { timeout: 60_000, polling: 50 });
   await page.waitForTimeout(500);

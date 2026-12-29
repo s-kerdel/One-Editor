@@ -20,13 +20,13 @@ test('folder + file from the CLI → edit → Ctrl+S → search the command → 
 
   // Write a new command into a fenced block and save explicitly.
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n\n```bash\n' + CMD);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => fsp.readFile(file, 'utf8')).toContain('```bash\n' + CMD + '\n```');
 
   // Find it through the search panel; the hit is a bash code hit and opens at the right line.
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   const input = page.getByLabel('Search query');
   await expect(input).toBeFocused();
   await input.fill('--to-revision=3');

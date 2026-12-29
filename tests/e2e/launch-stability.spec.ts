@@ -11,7 +11,7 @@ async function bootWithStyle(page: Page, ws: any, style: 'shelf' | 'classic', ov
   await page.evaluate(() => (window as any).__secEdit.openFile('notes/Daily notes.md'));
   await expect(page.locator('.cm-content')).toContainText('Daily notes');
   if (overview) {
-    await page.keyboard.press('Control+Alt+b'); // file overview column, saved with the session
+    await page.keyboard.press('ControlOrMeta+Alt+b'); // file overview column, saved with the session
     await expect(page.locator('.se-overview .se-ov-ol').first()).toBeVisible();
   }
   await page.waitForTimeout(300); // session + localStorage hints (theme, style, sidebar width) written

@@ -3,6 +3,7 @@
 // the top-right corner), and once the UI is in, nothing moves. Browser-mode twin: ../launch-stability.spec.ts.
 import fsp from 'node:fs/promises';
 import { test, expect, path } from './fixture';
+import { isMac } from '../platform';
 
 const KEY = ['.se-activity', '.se-sidebar', '.se-content', '.se-shelf-head', '.se-jump', '.se-nav', '.se-panel-head', '.se-filter', '.se-tree', '.se-tree-row', '.se-shelf-foot', '.se-tabbar', '.se-status', '.se-overview', '.se-ov-head'];
 
@@ -16,13 +17,13 @@ for (const style of ['shelf', 'classic'] as const) for (const ov of [false, true
     await page.evaluate(() => (window as any).__secEdit.openFile('notes/Daily notes.md'));
     await expect(page.locator('.cm-content')).toContainText('Daily notes');
     if (ov) {
-      await page.keyboard.press('Control+Alt+b');
+      await page.keyboard.press('ControlOrMeta+Alt+b');
       await expect(page.locator('.se-overview .se-ov-ol').first()).toBeVisible();
     }
     await page.waitForTimeout(300); // session + localStorage hints (theme, style, sidebar width) written
     expect(await page.evaluate(() => (window as any).secEditBridge.frame)).toBe('integrated');
 
-    await page.addInitScript((sel: string[]) => {
+    await page.addInitScript(([sel, lights]: [string[], string | null]) => {
       const w = window as any;
       const box = (el: Element | null) => {
         if (!el) return null;
@@ -48,13 +49,15 @@ for (const style of ['shelf', 'classic'] as const) for (const ov of [false, true
           if (bar) snap['controls reserve'] = getComputedStyle(bar).paddingRight;
           const ovHead = document.querySelector('.se-overview .se-ov-head');
           if (ovHead) snap['overview controls reserve'] = getComputedStyle(ovHead).paddingRight;
+          const side = lights && document.querySelector(lights);
+          if (side) snap['traffic lights reserve'] = getComputedStyle(side).paddingTop;
           frames.push(snap);
         }
         if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
       w.__frames = frames;
-    }, KEY);
+    }, [KEY, isMac ? (style === 'classic' ? '.se-activity' : '.se-sidebar') : null] as [string[], string | null]);
     await page.reload();
     await page.waitForSelector('html[data-ready="true"]', { state: 'attached' });
     await page.waitForTimeout(1700);
@@ -89,7 +92,10 @@ for (const style of ['shelf', 'classic'] as const) for (const ov of [false, true
     const frames: Record<string, string>[] = await page.evaluate(() => (window as any).__frames);
     expect(frames.length).toBeGreaterThan(5);
     const first = frames[0];
-    if (ov) {
+    if (isMac) {
+      // Traffic lights: top left, over the sidebar. Its top stays free; nothing is kept free at the right.
+      expect(parseFloat(first['traffic lights reserve'])).toBeGreaterThan(20);
+    } else if (ov) {
       // The strip no longer reaches the controls; the overview's top band keeps them free instead.
       expect(parseFloat(first['controls reserve'])).toBe(0);
       expect(parseFloat(first['overview controls reserve'])).toBeGreaterThan(40);

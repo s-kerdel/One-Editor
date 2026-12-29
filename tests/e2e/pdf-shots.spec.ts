@@ -20,7 +20,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/${theme}-viewer.png` });
     await page.locator('.se-pdf-scroll').focus();
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     // Type only once the box has focus: keys sent earlier land elsewhere (a search for just 'e' under load).
     await expect(page.locator('.se-pdf-find-input')).toBeFocused();
     await page.keyboard.type('needle');

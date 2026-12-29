@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 import { writePdf } from './pdf-fixture';
+import { BACK, BACK_LABEL, FORWARD, isMac } from './platform';
 
 const A = 'nav/alpha.md';
 const B = 'nav/beta.md';
@@ -69,24 +70,24 @@ test('A → B → big jump in B: back restores each place, forward returns (Alt+
   await boot(page, ws);
   await open(page, A, 150, 4);
   await open(page, B, 3);
-  await page.keyboard.press('Control+End'); // a big non-typing jump
+  await page.keyboard.press('ControlOrMeta+End'); // a big non-typing jump
   await expect.poll(() => where(page)).toBe(`${B}:300`);
   await page.waitForTimeout(SETTLE);
   expect(await trail(page)).toEqual([`${A}:150`, `${B}:3`, `${B}:300`]);
 
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${B}:3`);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:150`);
   expect((await state(page)).col).toBe(4);
-  await page.keyboard.press('Alt+ArrowLeft'); // at the start: nothing happens
+  await page.keyboard.press(BACK); // at the start: nothing happens
   await page.waitForTimeout(150);
   expect(await where(page)).toBe(`${A}:150`);
   expect((await state(page)).index).toBe(0);
 
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
   await expect.poll(() => where(page)).toBe(`${B}:3`);
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
   await expect.poll(() => where(page)).toBe(`${B}:300`);
   // Going back and forth never recorded anything itself.
   expect(await trail(page)).toEqual([`${A}:150`, `${B}:3`, `${B}:300`]);
@@ -99,12 +100,12 @@ test('a new navigation after going back drops the forward entries', async ({ pag
   await open(page, A, 10);
   await open(page, B, 20);
   await open(page, C, 30);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${B}:20`);
   await page.waitForTimeout(SETTLE);
   await open(page, B, 200); // a jump from the middle of the history
   expect(await trail(page)).toEqual([`${A}:10`, `${B}:20`, `${B}:200`]);
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
   await page.waitForTimeout(150);
   expect(await where(page)).toBe(`${B}:200`);
 });
@@ -120,7 +121,7 @@ test('a closed tab reopens on back, with cursor and scroll restored', async ({ p
   await page.evaluate((p) => (window as any).__secEdit.closeTab(p), A);
   await expect.poll(async () => (await state(page)).tabs.includes(A)).toBe(false);
 
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:200`);
   const s = await state(page);
   expect(s.tabs).toContain(A);
@@ -181,7 +182,7 @@ test('typing and small cursor moves do not add entries; a far mouse click does',
   for (let i = 0; i < 25; i++) await page.keyboard.type(`typed ${i}\n`);
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Control+z'); // undo moves the cursor far, but it is an edit
+  await page.keyboard.press('ControlOrMeta+z'); // undo moves the cursor far, but it is an edit
   await page.waitForTimeout(SETTLE);
   const s = await state(page);
   expect(s.entries.length).toBe(before);
@@ -195,7 +196,7 @@ test('typing and small cursor moves do not add entries; a far mouse click does',
   await expect.poll(async () => (await state(page)).entries.length).toBe(before + 1);
   const far = (await state(page)).line;
   expect(far).toBeGreaterThan(200);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(async () => (await state(page)).line).toBe(s.line);
 });
 
@@ -209,7 +210,7 @@ test('palette: "Go back" and "Go forward" with their keys', async ({ page, ws })
   await input.fill('>go back');
   await expect(first).toHaveAttribute('data-command-id', 'nav.back');
   await expect(first).toContainText('Go back');
-  await expect(first.locator('kbd').first()).toHaveText('Alt');
+  await expect(first.locator('kbd').first()).toHaveText(isMac ? BACK_LABEL : 'Alt');
   await page.keyboard.press('Enter');
   await expect.poll(() => where(page)).toBe(`${A}:10`);
   await page.keyboard.press('F1');
@@ -251,23 +252,23 @@ test('PDF: pages are history entries (internal link, page box, #page), scrolling
   await expect(pageInput).toHaveValue('6');
   await page.waitForTimeout(SETTLE);
 
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect(pageInput).toHaveValue('12');
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect(pageInput).toHaveValue('3');
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect(pageInput).toHaveValue('1');
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:30`);
   await expect(page.locator('.se-pdf')).toHaveCount(0);
   // Forward into the PDF (its viewer is mounted again) lands on the recorded pages.
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
   await expect(page.locator('.se-pdf-count')).toHaveText('/ 12', { timeout: 15000 });
   await expect(pageInput).toHaveValue('1');
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
   await expect(pageInput).toHaveValue('3');
-  await page.keyboard.press('Alt+ArrowRight');
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press(FORWARD);
+  await page.keyboard.press(FORWARD);
   await expect(pageInput).toHaveValue('6');
   expect((await state(page)).entries.length).toBe(5);
 });
@@ -292,9 +293,9 @@ test('entries follow a rename and skip a deleted file', async ({ page, ws }) => 
   await page.evaluate((p) => (window as any).__secEdit.closeTab(p), B);
   fs.rmSync(path.join(ws.root, B));
   await expect.poll(() => page.evaluate((p) => (window as any).__secEdit.files.value.includes(p), B)).toBe(false);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${C}:20`);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe('nav/renamed.md:100');
   expect((await state(page)).tabs).not.toContain(B);
   expect(await trail(page)).toEqual(['nav/renamed.md:100', `${C}:20`, 'nav/renamed.md:100']);
@@ -311,6 +312,6 @@ test('the history survives a reload of the window', async ({ page, ws }) => {
   const s = await state(page);
   expect(s.active).toBe(B);
   expect(s.entries.map((e) => e.path)).toEqual([A, B]);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:120`);
 });

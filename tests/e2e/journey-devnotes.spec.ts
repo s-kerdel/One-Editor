@@ -12,7 +12,7 @@ test('write a runbook note, preview it, format the PHP block, find the command v
   await boot(page, ws);
 
   // --- create + title (Ctrl+N → inline rename → focus lands in the editor) ---
-  await page.keyboard.press('Control+n');
+  await page.keyboard.press('ControlOrMeta+n');
   await expect(page.locator('.se-tree-input')).toBeFocused();
   await page.keyboard.type('Deploy runbook');
   await page.keyboard.press('Enter');
@@ -92,7 +92,7 @@ test('write a runbook note, preview it, format the PHP block, find the command v
   await expect(tab(page, NOTE).locator('.se-tab-dirty')).toHaveCount(0);
 
   // --- split view: preview shows highlighted code, the callout and the tasks ---
-  await kb.press('Control+\\');
+  await kb.press('ControlOrMeta+\\');
   await expect(page.locator('.se-editor-area.mode-split')).toBeVisible();
   const pv = page.locator('.se-preview');
   await expect(pv.locator('h1')).toHaveText('Deploy runbook');
@@ -107,7 +107,7 @@ test('write a runbook note, preview it, format the PHP block, find the command v
 
   // --- format only the PHP block (cursor inside it, Ctrl+Alt+F) ---
   await page.locator('.cm-line', { hasText: 'function  add' }).click();
-  await kb.press('Control+Alt+f');
+  await kb.press('ControlOrMeta+Alt+f');
   await expect.poll(() => content(page), { timeout: 20000 }).toContain('```php\n<?php\nfunction add($a, $b)\n{\n    return $a + $b;\n}\n```');
   const formatted = await content(page);
   expect(formatted).toContain('```bash\n' + CMD + '\n```'); // the other block is untouched
@@ -136,7 +136,7 @@ test('write a runbook note, preview it, format the PHP block, find the command v
 
 test('typing the closing ``` by hand (muscle memory) does not leave a stray fence behind', async ({ page, ws }) => {
   await boot(page, ws);
-  await page.keyboard.press('Control+n');
+  await page.keyboard.press('ControlOrMeta+n');
   await expect(page.locator('.se-tree-input')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.cm-content')).toBeFocused();

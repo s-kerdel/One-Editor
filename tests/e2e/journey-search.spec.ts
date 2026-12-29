@@ -151,7 +151,7 @@ test('the index follows reality: unsaved typing, external edits, deletes and ren
   await expectRows(page, input, 'sh -c "ls /var/www"', ['qa/sql.md:6']);
   await expect(page.locator('.se-sr-match .se-badge-inline')).toBeVisible();
   expect(await ws.read('qa/sql.md')).not.toContain('docker exec');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => ws.read('qa/sql.md')).toContain('docker exec -it web sh -c "ls /var/www"');
 
   // External edit of a closed file: new text is found, old text is gone — without retyping the query.

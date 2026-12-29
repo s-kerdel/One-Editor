@@ -42,6 +42,17 @@ for (const mode of ['perdir', 'recursive', 'poll'] as WatchMode[]) {
       events = [];
       ws.onEvents((e) => events.push(...e));
       await sleep(100);
+      if (mode !== 'poll' && process.platform === 'darwin') {
+        // FSEvents also reports what was written just before the watch began (later on a busy machine), but in order:
+        // once this file's events are in, so are those. Written until it is heard: a watch that is just starting misses some.
+        for (let i = 0; !has('add', 'notes/marker.md'); i++) {
+          await fsp.writeFile(path.join(dir, 'notes', 'marker.md'), String(i));
+          await sleep(50);
+        }
+        await fsp.rm(path.join(dir, 'notes', 'marker.md'));
+        await waitFor(() => has('unlink', 'notes/marker.md'));
+        events = [];
+      }
     });
     afterEach(async () => {
       ws.dispose();

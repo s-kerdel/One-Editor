@@ -76,7 +76,7 @@ test.describe('git tier 1', () => {
     await expect(peek).toHaveCount(0);
     await expect(page.locator('.se-git-bar')).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).__secEdit.editor.getContent())).toBe(original);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     expect(await page.evaluate(() => (window as any).__secEdit.editor.getContent())).toContain('const added = 1;');
   });
 
@@ -112,7 +112,7 @@ test.describe('git tier 1', () => {
     await expect(diff).toHaveCount(0);
     // Reopen via the palette: the layout choice is remembered.
     await page.evaluate(() => (window as any).__secEdit.openFile('notes/kubernetes.md'));
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.keyboard.type('Diff with last commit');
     await page.keyboard.press('Enter');
     await expect(page.locator('.se-git-diff .cm-mergeView')).toBeVisible();
@@ -158,7 +158,7 @@ test.describe('source control pane', () => {
     await expect.poll(staged).toBe('README.md');
 
     await scm.getByLabel('Commit message').fill('Update readme');
-    await scm.getByLabel('Commit message').press('Control+Enter');
+    await scm.getByLabel('Commit message').press('ControlOrMeta+Enter');
     await expect(scm.locator('.se-scm-row[data-path="README.md"]')).toHaveCount(0);
     expect(git(ws.root, 'log', '-1', '--format=%s').trim()).toBe('Update readme');
     await expect(scm.getByLabel('Commit message')).toHaveValue('');

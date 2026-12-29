@@ -89,14 +89,14 @@ test('a hidden panel opens with its shortcut and the palette, and shows in the b
   await page.locator('.se-nav-btn[data-panel="search"]').click();
   await expect.poll(() => bar(page)).toEqual(['search', 'git', 'targets', 'outline', 'backlinks', 'tags']);
 
-  await page.keyboard.press('Control+Alt+k');
+  await page.keyboard.press('ControlOrMeta+Alt+k');
   await expect(page.locator('.se-sidebar')).toHaveAttribute('data-panel', 'bookmarks');
   await expect.poll(() => bar(page)).toEqual(['search', 'git', 'bookmarks', 'targets', 'outline', 'backlinks', 'tags']);
   await expect(page.locator('.se-nav-btn[data-panel="bookmarks"]')).toHaveClass(/active/);
   await page.locator('.se-nav-btn[data-panel="git"]').click();
   await expect.poll(() => bar(page)).toEqual(['search', 'git', 'targets', 'outline', 'backlinks', 'tags']);
 
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('view: show files');
   await expect(page.locator('.se-pal-item.selected')).toContainText('View: Show Files');
   await page.keyboard.press('Enter');
@@ -109,7 +109,7 @@ test('no jump at startup: the first frame has the saved order, the hidden set an
   await ws.server.service.saveSettings({ 'sidebar.panels': { order, hidden: ['search', 'outline'] } });
   await boot(page, ws);
   // Leave the hidden Outline panel open (by its shortcut), so it is restored at the next launch.
-  await page.keyboard.press('Control+Alt+o');
+  await page.keyboard.press('ControlOrMeta+Alt+o');
   await expect(page.locator('.se-sidebar')).toHaveAttribute('data-panel', 'outline');
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.sidebarPanel.value)).toBe('outline');
   await page.waitForTimeout(400); // the session save is debounced

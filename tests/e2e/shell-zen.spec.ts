@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type WsFixture } from './harness';
 import { appRegionReport, forceIntegratedFrame } from './frame-regions';
+import { keyLabel } from './platform';
 
 const isZen = (page: Page) => page.evaluate(() => document.querySelector('.se-root')!.classList.contains('se-zen'));
 const full = (page: Page) => page.evaluate(() => !!document.fullscreenElement);
@@ -24,7 +25,7 @@ async function openNote(page: Page, ws: WsFixture) {
 }
 
 async function runFromPalette(page: Page, query: string) {
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await expect(page.locator('.se-palette-input')).toBeFocused();
   await page.keyboard.type(query);
   await expect(page.locator('.se-palette-list [aria-selected="true"]')).toContainText(query, { ignoreCase: true });
@@ -33,7 +34,7 @@ async function runFromPalette(page: Page, query: string) {
 
 async function setStyle(page: Page, style: 'shelf' | 'classic') {
   if (style === 'shelf') return;
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="sidebarStyle"] [data-value="classic"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-root.ui-classic .se-activity')).toBeVisible();
@@ -44,9 +45,9 @@ for (const style of ['shelf', 'classic'] as const) {
     await openNote(page, ws);
     await setStyle(page, style);
     // A layout worth restoring: Search panel, file overview and the bottom panel open.
-    await page.keyboard.press('Control+Shift+f');
+    await page.keyboard.press('ControlOrMeta+Shift+f');
     await expect(page.locator('.se-sidebar[data-panel="search"]')).toBeVisible();
-    await page.keyboard.press('Control+Alt+b');
+    await page.keyboard.press('ControlOrMeta+Alt+b');
     await page.keyboard.press('Control+`');
     await expect(page.locator('.se-overview')).toBeVisible();
     await expect(page.locator('[data-testid="terminal-panel"]')).toBeVisible();
@@ -55,7 +56,7 @@ for (const style of ['shelf', 'classic'] as const) {
 
     // The zen toggle sits in the bottom-left corner: shelf foot / classic icon bar, with the shortcut.
     const corner = page.locator(style === 'shelf' ? '.se-shelf-foot [data-testid="zen-toggle"]' : '.se-activity [data-testid="zen-toggle"]');
-    await expect(corner).toHaveAttribute('title', 'Zen mode (Ctrl+Alt+Z)');
+    await expect(corner).toHaveAttribute('title', `Zen mode (${keyLabel('Ctrl+Alt+Z')})`);
     if (style === 'shelf') expect(await page.locator('.se-shelf-foot > *').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim()))).toEqual(['New note', 'Zen mode', 'Toggle theme', 'Settings']);
     await corner.click();
     await expect(page.locator('.se-root.se-zen')).toBeVisible();
@@ -67,12 +68,12 @@ for (const style of ['shelf', 'classic'] as const) {
     await expect(page.locator('.se-content [data-testid="terminal-panel"]')).toBeVisible();
     const left = page.locator('.se-zen-strip.left');
     await expect(left.locator('[data-panel="files"]')).toBeVisible();
-    await expect(left.locator('[data-panel="search"]')).toHaveAttribute('title', 'Search (Ctrl+Shift+F)');
+    await expect(left.locator('[data-panel="search"]')).toHaveAttribute('title', `Search (${keyLabel('Ctrl+Shift+F')})`);
     await expect(page.locator('.se-zen-strip.right [data-testid="zen-strip-overview"]')).toBeVisible();
     // The same control, still bottom left (the strip's foot), now leaves zen.
     const stripToggle = left.locator('[data-testid="zen-toggle"]');
     await expect(stripToggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(stripToggle).toHaveAttribute('title', 'Leave zen mode (Ctrl+Alt+Z)');
+    await expect(stripToggle).toHaveAttribute('title', `Leave zen mode (${keyLabel('Ctrl+Alt+Z')})`);
     const vh = page.viewportSize()!.height;
     expect((await stripToggle.boundingBox())!.y).toBeGreaterThan(vh - 60);
     expect((await stripToggle.boundingBox())!.x).toBeLessThan(10);
@@ -87,7 +88,7 @@ for (const style of ['shelf', 'classic'] as const) {
     await page.locator('.cm-content').click();
     await expect(peek).toHaveCount(0);
     // A panel shortcut peeks too; Esc in it goes back to the text.
-    await page.keyboard.press('Control+Shift+f');
+    await page.keyboard.press('ControlOrMeta+Shift+f');
     await expect(page.locator('.se-sidebar.se-zen-peek[data-panel="search"] input').first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('.se-zen-peek')).toHaveCount(0);
@@ -98,10 +99,10 @@ for (const style of ['shelf', 'classic'] as const) {
     await page.getByTestId('zen-strip-overview').click();
     await expect(page.locator('.se-overview')).toHaveCount(0);
     // Overlays still work: palette, settings.
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await expect(page.locator('.se-palette')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+,');
+    await page.keyboard.press('ControlOrMeta+,');
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.keyboard.press('Escape');
     expect(await isZen(page)).toBe(true);
@@ -130,33 +131,33 @@ test('the terminal in zen: "Keep the terminal" (on) leaves it alone; off closes 
 
   // On (the default): entering zen keeps the panel, Ctrl+` still works in zen, and leaving does not reopen
   // a panel the user closed there — what you see is what you left.
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root.se-zen')).toBeVisible();
   await expect(page.locator('.se-content [data-testid="terminal-panel"]')).toBeVisible();
   await page.keyboard.press('Control+`');
   await expect(page.locator('[data-testid="terminal-panel"]')).toHaveCount(0);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(false);
   await expect(page.locator('[data-testid="terminal-panel"]')).toHaveCount(0);
 
   // Off (Settings → Appearance → Zen mode): the old pair — entering closes it, leaving puts it back.
   await page.keyboard.press('Control+`');
   await expect(page.locator('[data-testid="terminal-panel"]')).toBeVisible();
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.getByTestId('settings').locator('[data-setting="zen.keepTerminal"]').click();
   await page.keyboard.press('Escape');
   await expect.poll(async () => ((await ws.server.service.getSettings()) as any)['zen.keepTerminal']).toBe(false);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root.se-zen')).toBeVisible();
   await expect(page.locator('[data-testid="terminal-panel"]')).toHaveCount(0);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(false);
   await expect(page.locator('[data-testid="terminal-panel"]')).toBeVisible();
 });
 
 test('full screen: left from outside, zen stays and works; leaving zen then leaves the window alone; the option turns it off', async ({ page, ws }) => {
   await openNote(page, ws);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => full(page)).toBe(true);
   // Esc / F11 / the OS: the page leaves full screen without us.
   await page.evaluate(() => document.exitFullscreen());
@@ -164,7 +165,7 @@ test('full screen: left from outside, zen stays and works; leaving zen then leav
   expect(await isZen(page)).toBe(true);
   await page.locator('.se-zen-strip [data-panel="files"]').click();
   await expect(page.locator('.se-zen-peek .se-tree-row').first()).toBeVisible();
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(false);
   await expect(page.locator('.se-tabbar')).toBeVisible();
   await expect(page.locator('.se-sidebar:not(.se-zen-peek)')).toBeVisible();
@@ -172,19 +173,19 @@ test('full screen: left from outside, zen stays and works; leaving zen then leav
   // Already full screen before zen (the user's own): it stays when zen ends.
   await page.evaluate(() => document.documentElement.requestFullscreen()); // evaluate counts as a user gesture
   await expect.poll(() => full(page)).toBe(true);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(true);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(false);
   expect(await full(page)).toBe(true);
   await page.evaluate(() => document.exitFullscreen());
 
   // Settings → Zen mode → Full screen off: zen in the window.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.getByTestId('settings').locator('[data-setting="zen.fullScreen"]').click();
   await page.keyboard.press('Escape');
   await expect.poll(async () => ((await ws.server.service.getSettings()) as any)['zen.fullScreen']).toBe(false);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(true);
   await page.waitForTimeout(200);
   expect(await full(page)).toBe(false);
@@ -193,18 +194,18 @@ test('full screen: left from outside, zen stays and works; leaving zen then leav
 test('a stored "Keep the file tree" (zen before the strips) is ignored; "Keep the status bar" applies at once, also in zen', async ({ page, ws }) => {
   await ws.server.service.saveSettings({ 'zen.keepFileTree': true } as any);
   await openNote(page, ws);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-zen-strip.left')).toBeVisible();
   await expect(page.locator('.se-sidebar')).toHaveCount(0);
   await expect(page.locator('.se-status')).toHaveCount(0);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg.locator('[data-setting="zen.keepFileTree"]')).toHaveCount(0);
   await dlg.locator('[data-setting="zen.keepStatusBar"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-status')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.dataset.zen)).toBe('on status');
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await dlg.locator('[data-reset="zen.keepStatusBar"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-status')).toHaveCount(0);
@@ -218,15 +219,15 @@ test('the status bar has no sidebar button any more; the shelf head, the tab str
   await expect(page.locator('.se-sidebar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Show sidebar' }).click();
   await expect(page.locator('.se-sidebar')).toBeVisible();
-  await page.keyboard.press('Control+Shift+B');
+  await page.keyboard.press('ControlOrMeta+Shift+B');
   await expect(page.locator('.se-sidebar')).toHaveCount(0);
 });
 
 test('integrated frame: a peek over the tab strip never sits under its drag region; nothing clickable is stolen', async ({ page, ws }) => {
   await openNote(page, ws);
   await forceIntegratedFrame(page);
-  await page.keyboard.press('Control+Alt+b'); // the overview gets a strip too
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+b'); // the overview gets a strip too
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-zen-strip.right')).toBeVisible();
   await page.locator('.se-zen-strip [data-panel="files"]').click();
   await page.getByTestId('zen-strip-overview').click();
@@ -260,8 +261,8 @@ for (const style of ['shelf', 'classic'] as const) {
   test(`${style}: zen survives a reload without a flash: skeleton and first frame already have the strips`, async ({ page, ws }) => {
     await openNote(page, ws);
     await setStyle(page, style);
-    await page.keyboard.press('Control+Alt+b');
-    await page.keyboard.press('Control+Alt+z');
+    await page.keyboard.press('ControlOrMeta+Alt+b');
+    await page.keyboard.press('ControlOrMeta+Alt+z');
     await expect(page.locator('.se-root.se-zen')).toBeVisible();
     await page.locator('.se-zen-strip [data-panel="files"]').click(); // a peek is open at the reload
     await expect.poll(async () => !!((await ws.server.service.getSession()) as any)?.zen).toBe(true);
@@ -288,7 +289,7 @@ for (const style of ['shelf', 'classic'] as const) {
     expect(await page.evaluate(() => (window as any).__firstRoot)).toEqual({ cls: expect.stringContaining('se-zen'), strips: 2, peek: 0 });
     await expect(page.locator('.se-zen-peek')).toHaveCount(0); // a peek is never restored
     // Leaving still restores the layout from before zen (sidebar on Files, overview).
-    await page.keyboard.press('Control+Alt+z');
+    await page.keyboard.press('ControlOrMeta+Alt+z');
     await expect(page.locator('.se-sidebar[data-panel="files"]')).toBeVisible();
     await expect(page.locator('.se-overview')).toBeVisible();
   });

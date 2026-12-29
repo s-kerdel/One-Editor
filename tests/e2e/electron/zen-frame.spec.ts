@@ -10,6 +10,10 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
 import { connectXTest } from './xtest';
 import { appRegionReport } from '../frame-regions';
+import { isMac } from '../platform';
+
+// macOS switches one app at a time to full screen: two of these tests at once and one window stays as it was.
+if (isMac) test.describe.configure({ mode: 'default' });
 
 const XVFB = path.join(os.homedir(), '.local/xvfb/start-xvfb.sh');
 
@@ -50,11 +54,11 @@ for (const style of ['shelf', 'classic'] as const) {
     await expect(page.locator('.se-root.frame-integrated')).toBeVisible();
     await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
     await expect(page.locator('.cm-content')).toContainText('Welcome');
-    await page.keyboard.press('Control+Alt+b'); // the overview gets its strip on the right, under the controls' corner
+    await page.keyboard.press('ControlOrMeta+Alt+b'); // the overview gets its strip on the right, under the controls' corner
     await expect(page.locator('.se-overview')).toBeVisible();
     const stripHeight = (await mainOverlay(app))?.height;
 
-    await page.keyboard.press('Control+Alt+z');
+    await page.keyboard.press('ControlOrMeta+Alt+z');
     await expect(page.locator('.se-root.se-zen .se-zen-strip.right')).toBeVisible();
     expect((await win(app)).full).toBe(false);
     // The tab strip is still the title bar: it drags, its buttons do not; the strips are no drag area at all.
@@ -69,7 +73,8 @@ for (const style of ['shelf', 'classic'] as const) {
     expect((await box(page, '[data-testid="zen-strip-overview"]')).top).toBeGreaterThanOrEqual(ctl.height);
     expect((await mainOverlay(app))?.height).toBe(stripHeight);
     const strip = hex(await page.locator('.se-tabbar').evaluate((e) => getComputedStyle(e).backgroundColor));
-    await expect.poll(async () => (await mainOverlay(app))?.color).toBe(strip);
+    if (isMac) expect((await box(page, '.se-zen-strip.left [data-panel="files"]')).top).toBeGreaterThanOrEqual(ctl.height); // below the traffic lights
+    else await expect.poll(async () => (await mainOverlay(app))?.color).toBe(strip);
 
     // Both peeks open: every point agrees with what is shown (no click stolen by the strip's drag region).
     await page.locator('.se-zen-strip.left [data-panel="files"]').click();
@@ -121,7 +126,7 @@ for (const style of ['shelf', 'classic'] as const) {
       await expect.poll(() => isZen(page)).toBe(false);
     }
     await expect(page.locator('.se-overview')).toBeVisible();
-    await expect.poll(async () => (await mainOverlay(app))?.color).not.toBe(undefined);
+    if (!isMac) await expect.poll(async () => (await mainOverlay(app))?.color).not.toBe(undefined);
   });
 }
 
@@ -132,18 +137,18 @@ test('full screen: zen enters it and gives the window back; a full screen the us
   const before = await win(app);
   expect(before.full).toBe(false);
 
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(async () => (await win(app)).full).toBe(true);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(async () => (await win(app)).full).toBe(false);
   await expect.poll(async () => (await win(app)).bounds).toEqual(before.bounds);
 
   // The user's own full screen (F11-like, the OS): zen ends without leaving it.
   await setFull(app, true);
   await expect.poll(async () => (await win(app)).full).toBe(true);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(true);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(() => isZen(page)).toBe(false);
   await page.waitForTimeout(300);
   expect((await win(app)).full).toBe(true);
@@ -151,7 +156,7 @@ test('full screen: zen enters it and gives the window back; a full screen the us
   await expect.poll(async () => (await win(app)).full).toBe(false);
 
   // Zen's full screen left from outside: zen stays and works (strips, peek), leaving zen does not re-enter.
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect.poll(async () => (await win(app)).full).toBe(true);
   await setFull(app, false);
   await expect.poll(async () => (await win(app)).full).toBe(false);
@@ -170,7 +175,7 @@ test('zen survives a restart, before first paint, and goes full screen again; wi
   await setup(el);
   let { app, page } = await el.launch([el.ws]);
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root.se-zen')).toBeVisible();
   await expect.poll(async () => (await win(app)).full).toBe(true);
   await page.waitForTimeout(800); // the session + window-state saves (debounced)
@@ -184,7 +189,7 @@ test('zen survives a restart, before first paint, and goes full screen again; wi
   await expect(page.locator('.se-root.se-zen .se-zen-strip.left')).toBeVisible();
   await expect.poll(async () => (await win(app)).full).toBe(true);
   expect(await region(page, '.se-topline')).toBe('drag');
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-sidebar')).toBeVisible();
   await expect.poll(async () => (await win(app)).full).toBe(false);
   expect((await win(app)).bounds).toMatchObject({ width: 1100, height: 700 });

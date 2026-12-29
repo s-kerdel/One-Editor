@@ -10,6 +10,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect, fs, path, type ElectronFixture } from './fixture';
 import { connectXTest, type XPointer } from './xtest';
 import { appRegionReport, manyNotes, openTabs as openPaths, scrollTabs } from '../frame-regions';
+import { isMac } from '../platform';
 
 const XVFB = path.join(os.homedir(), '.local/xvfb/start-xvfb.sh');
 const hasImport = (() => {
@@ -86,6 +87,17 @@ async function realPointer(display: string | null): Promise<XPointer | null> {
   return connectXTest(display).catch(() => null);
 }
 
+/** macOS: the sidebar's first button is below the traffic lights; with the sidebar hidden the tabs start right of them. */
+async function clearOfTrafficLights(page: Page, firstButton: string) {
+  const lights = (await wco(page)).rect!; // the free area: the lights are left of x, above height
+  expect((await rect(page, firstButton)).y).toBeGreaterThanOrEqual(lights.height);
+  await page.keyboard.press('Meta+Shift+b');
+  await expect(page.locator('.se-sidebar')).toHaveCount(0);
+  expect((await rect(page, '.se-topline button')).x).toBeGreaterThanOrEqual(lights.x);
+  await page.keyboard.press('Meta+Shift+b');
+  await expect(page.locator('.se-sidebar')).toHaveCount(1);
+}
+
 test('integrated by default: frameless window, controls overlay, the tab strip is the title bar', async ({ el }) => {
   await prepare(el, {});
   const { app, page } = await el.launch();
@@ -113,7 +125,8 @@ test('integrated by default: frameless window, controls overlay, the tab strip i
   // Nothing of ours sits under the controls: the view modes end left of them.
   const ctl = w.rect!.x + w.rect!.width; // the controls start here
   const innerW = await page.evaluate(() => innerWidth);
-  expect(ctl).toBeLessThan(innerW);
+  if (isMac) expect([w.rect!.x > 0, ctl]).toEqual([true, innerW]); // traffic lights: at the left (checked below)
+  else expect(ctl).toBeLessThan(innerW);
   for (const m of await page.locator('.se-mode').all()) {
     const r = await m.boundingBox();
     expect(r!.x + r!.width).toBeLessThanOrEqual(ctl - 4);
@@ -125,9 +138,12 @@ test('integrated by default: frameless window, controls overlay, the tab strip i
   expect(card.right).toBe(innerW);
   expect(await page.locator('.se-content').evaluate((e) => getComputedStyle(e).borderTopRightRadius)).toBe('0px');
   // Overlay = the strip under it: colour, glyph colour (muted text) and the strip's height above its rule.
-  const look = await stripLook(page);
-  expect(await mainOverlay(app)).toEqual(look);
-  expect(w.rect!.height).toBe(look.height);
+  if (isMac) await clearOfTrafficLights(page, '.se-ws');
+  else {
+    const look = await stripLook(page);
+    expect(await mainOverlay(app)).toEqual(look);
+    expect(w.rect!.height).toBe(look.height);
+  }
   // The window title still says what is open (taskbar / Alt-Tab).
   await expect(page).toHaveTitle(/Daily notes\.md - One :: workspace/);
 });
@@ -171,7 +187,7 @@ test('real pointer input: tabs and buttons click, empty strip space drags, drops
     await x!.click(60, 7);
     expect(await presses()).toEqual([]);
     // Overlays above the strip take their clicks (backdrop click closes the palette).
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await expect(page.locator('.se-overlay')).toBeVisible();
     await x!.click(empty.x, empty.y);
     await expect(page.locator('.se-overlay')).toHaveCount(0);
@@ -294,6 +310,7 @@ test('the overlay’s own close button goes through the unsaved-changes flow', a
 });
 
 test('overlay follows theme (also the OS switching), density, zoom and sidebar style', async ({ el }) => {
+  test.skip(isMac, 'macOS draws its own traffic lights: no colours or height to follow');
   await prepare(el, { theme: 'dark' });
   const { app, page } = await el.launch();
   await openTabs(page);
@@ -308,7 +325,7 @@ test('overlay follows theme (also the OS switching), density, zoom and sidebar s
   await page.getByLabel('Toggle theme').click(); // → light
   expect(await synced()).toMatchObject({ color: '#f6f6f5', symbolColor: '#5f6670' });
   // Settings: density changes the strip's height, so the controls' height follows.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="uiDensity"] [data-value="compact"]').click();
   expect((await synced()).height).toBe(33);
   await page.locator('[data-setting="uiDensity"] [data-value="spacious"]').click();
@@ -328,7 +345,7 @@ test('overlay follows theme (also the OS switching), density, zoom and sidebar s
   expect((await synced()).color).toBe('#f6f6f5');
   await page.keyboard.press('Escape');
   // Zoom: the overlay height is in window units (CSS px × zoom).
-  await page.keyboard.press('Control+=');
+  await page.keyboard.press('ControlOrMeta+=');
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.settings.value.zoom)).toBe(1.1);
   const z = await stripLook(page);
   await expect.poll(async () => (await mainOverlay(app))?.height).toBe(Math.round(z.height * 1.1));
@@ -364,7 +381,8 @@ test('classic style: strip reserved and draggable, activity bar + Files header d
   const w = await wco(page);
   const modes = await rect(page, '.se-modes');
   expect(modes.right).toBeLessThanOrEqual(w.rect!.x + w.rect!.width - 4);
-  expect(await mainOverlay(app)).toEqual(await stripLook(page));
+  if (isMac) await clearOfTrafficLights(page, '.se-classic-ws');
+  else expect(await mainOverlay(app)).toEqual(await stripLook(page));
   // Classic was flush already: the card keeps no margin.
   expect((await rect(page, '.se-content')).y).toBe(0);
   const x = await realPointer(display);
@@ -411,7 +429,7 @@ test('Restart now: goes through the unsaved-changes flow, then comes back with t
   await page.locator('.cm-content').click();
   await page.keyboard.type('restart-safe ');
   const notice = page.getByTestId('restart-notice');
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="windowFrame"] [data-value="native"]').click();
   await expect(notice).toBeVisible();
   // Back to what the window has → nothing to restart for.
@@ -428,7 +446,7 @@ test('Restart now: goes through the unsaved-changes flow, then comes back with t
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
   expect(stdout.join('')).not.toContain('[sec-edit:relaunch]');
   // Second try: Save → the note is written, the setting is on disk, and the app relaunches.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(notice).toBeVisible();
   const exited = new Promise<void>((r) => app.process().once('exit', () => r()));
   await page.getByTestId('restart-now').click();

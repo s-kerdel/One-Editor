@@ -13,7 +13,7 @@ test('F2-rename a linked note: links rewritten, backlinks/quick open/tabs/search
   await openViaTree(page, 'notes/kubernetes.md');
 
   // Backlinks before: Deep note + refs (×2).
-  await page.keyboard.press('Control+Alt+l');
+  await page.keyboard.press('ControlOrMeta+Alt+l');
   const linked = page.locator('.se-kn-backlinks [data-section="linked"]');
   await expect(linked.locator('.se-kn-file-name')).toHaveText(['Deep note', 'refs']);
 
@@ -40,7 +40,7 @@ test('F2-rename a linked note: links rewritten, backlinks/quick open/tabs/search
   await expect(page.locator('.cm-content')).toContainText('Kubernetes cheatsheet');
 
   // Backlinks panel of the renamed note still lists both linking notes.
-  await page.keyboard.press('Control+Alt+l');
+  await page.keyboard.press('ControlOrMeta+Alt+l');
   await expect(linked.locator('.se-kn-file-name')).toHaveText(['Deep note', 'refs']);
   await expect(linked.locator('.se-kn-ctx mark').first()).toContainText('k8s-cheatsheet');
 
@@ -63,7 +63,7 @@ test('F2-rename a linked note: links rewritten, backlinks/quick open/tabs/search
   await tab(page, 'Deep note.md').click();
   await expect.poll(() => content(page)).toContain('[[k8s-cheatsheet]]');
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => content(page)).toContain('Mentions [[kubernetes]] and');
   expect(errors).toEqual([]);
 });

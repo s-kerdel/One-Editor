@@ -72,7 +72,7 @@ test('Tab indents a list item and Mod-b toggles bold', async ({ page, ws }) => {
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   await page.keyboard.type('word');
-  await page.keyboard.press('Control+b');
+  await page.keyboard.press('ControlOrMeta+b');
   content = await page.evaluate(() => (window as any).__secEdit.editor.getContent());
   expect(content).toContain('\n- **word**');
 });
@@ -156,7 +156,7 @@ test('tabs keep their own undo history and scroll position', async ({ page, ws }
   await open(page, 'notes/kubernetes.md', 'Kubernetes');
   await open(page, 'README.md', 'edited');
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   const content = await page.evaluate(() => (window as any).__secEdit.editor.getContent());
   expect(content).not.toContain('edited');
   await open(page, 'notes/long.md', 'Line 2');
@@ -167,13 +167,13 @@ test('Mod-f opens the themed search panel; Mod-g go to line', async ({ page, ws 
   await ws.open(page);
   await open(page, 'README.md', 'Welcome');
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('.cm-search input[name=search]')).toBeFocused();
   await page.keyboard.type('docker');
   await page.keyboard.press('Enter');
   await expect(page.locator('.cm-searchMatch').first()).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+g');
+  await page.keyboard.press('ControlOrMeta+g');
   await expect(page.locator('.cm-goto-line input')).toBeFocused();
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
@@ -226,7 +226,7 @@ test('code editing: Mod-/ comments, Alt-Down moves lines, Mod-d adds the next oc
   await ws.open(page);
   await open(page, 'code/UserController.php', 'UserController');
   await cursorAtEndOf(page, 'use App\\Models\\User;');
-  await page.keyboard.press('Control+/');
+  await page.keyboard.press('ControlOrMeta+/');
   let content = await page.evaluate(() => (window as any).__secEdit.editor.getContent());
   expect(content).toContain('// use App\\Models\\User;');
   await page.keyboard.press('Alt+ArrowDown');
@@ -238,7 +238,7 @@ test('code editing: Mod-/ comments, Alt-Down moves lines, Mod-d adds the next oc
     view.dispatch({ selection: { anchor: i, head: i + 6 } });
     view.focus();
   });
-  await page.keyboard.press('Control+d');
+  await page.keyboard.press('ControlOrMeta+d');
   const ranges = await page.evaluate(() => (window as any).__secEdit.editor.getView().state.selection.ranges.length);
   expect(ranges).toBe(2);
 });
@@ -270,7 +270,7 @@ test('heading fold arrow folds the section', async ({ page, ws }) => {
 test('editor commands are in the palette with their editor-local shortcuts', async ({ page, ws }) => {
   await ws.open(page);
   await open(page, 'README.md', 'Welcome');
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type('toggle bold');
   const item = page.getByRole('dialog').getByText('Toggle bold').first();
@@ -278,7 +278,7 @@ test('editor commands are in the palette with their editor-local shortcuts', asy
   await page.keyboard.press('Escape');
   // run one through the registry and check it acted on the editor
   await cursorAtEndOf(page, '#tag/project #idea');
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type('insert table');
   await expect(page.locator('.se-pal-item.selected')).toContainText('Table');
@@ -310,12 +310,12 @@ test('mermaid blocks render as diagrams; Mod+hover on a wikilink shows a page pr
   await expect(page.locator('.se-mermaid svg')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.cm-line', { hasText: 'graph LR' })).toHaveCount(0);
   const link = page.locator('.se-wikilink', { hasText: 'kubernetes' });
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   const box = (await link.boundingBox())!;
   await page.mouse.move(box.x + 5, box.y + box.height / 2);
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
   await expect(page.locator('.se-hover-preview')).toContainText('Kubernetes cheatsheet', { timeout: 5000 });
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await page.screenshot({ path: shot('hover-preview.png') });
 });
 
@@ -330,6 +330,6 @@ test('Mod-k uses a URL from the clipboard as the link target', async ({ page, ws
     view.dispatch({ selection: { anchor: i, head: i + 'test-suite'.length } });
     view.focus();
   });
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.editor.getContent())).toContain('[test-suite](https://codemirror.net)');
 });

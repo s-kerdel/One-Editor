@@ -12,7 +12,7 @@ test('3,000 notes: worker indexing keeps the UI responsive; queries stay fast', 
     await fsp.writeFile(path.join(ws.root, d.path), d.content);
   }
   await ws.open(page);
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   await expect(page.getByLabel('Search query')).toBeFocused();
   // Measure the longest main-thread gap between animation frames while the worker (re)indexes.
   const gap = await page.evaluate(async () => {
@@ -52,14 +52,14 @@ test('catastrophic regex: UI stays responsive, watchdog stops it, search recover
   test.setTimeout(60_000);
   await ws.write('evil.txt', 'a'.repeat(34) + 'b\n');
   await ws.open(page);
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   const input = page.getByLabel('Search query');
   await expect(input).toBeFocused();
   await expect.poll(() => page.evaluate(() => (window as any).__secEditSearch.status.value)).toBe('ready');
   await input.fill('/(a+)+$/');
   // While the worker is stuck, the main thread still works: quick open responds.
   await page.waitForTimeout(500);
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type('kube');
   await expect(page.locator('.se-pal-item').first()).toContainText('kubernetes.md');

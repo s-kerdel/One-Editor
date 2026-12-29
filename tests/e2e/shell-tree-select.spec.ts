@@ -1,13 +1,13 @@
 // File tree multi-selection (browser mode): Ctrl / Shift clicks, Shift + arrows, Ctrl + A, Esc, and the actions
 // that work on several rows — delete (one confirm), drag-move, open, copy paths — plus the selection menu.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
+import { privateTrash } from './platform';
 
 // Deletes go to a private "trash" (under .tmp/, via the configs' TMPDIR) instead of the real one.
-process.env.SEC_EDIT_TRASH_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'sec-edit-e2e-trash-'));
+privateTrash();
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const row = (page: Page, p: string) => page.locator(`.se-tree-row[data-path="${p}"]`);

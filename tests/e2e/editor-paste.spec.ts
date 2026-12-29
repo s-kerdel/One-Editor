@@ -119,19 +119,19 @@ test('rich HTML pastes as Markdown (Ctrl+V), Ctrl+Shift+V pastes plain text, a U
     async ([h, t]) => navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([h], { type: 'text/html' }), 'text/plain': new Blob([t], { type: 'text/plain' }) })]),
     [html, plain],
   );
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press('ControlOrMeta+v');
   await expect
     .poll(() => content(page))
     .toBe('Start\n## Title\n\nSome **bold**, *italic* and a [link](https://x.dev/a).\n\n- one\n- two\n  - nested\n\n```js\nlet a = 1;\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |');
 
   await cursorTo(page, 'end');
   await page.keyboard.insertText('\n\n');
-  await page.keyboard.press('Control+Shift+v');
+  await page.keyboard.press('ControlOrMeta+Shift+v');
   await expect.poll(() => content(page)).toMatch(/\| 1 +\| 2 +\|\n\nTitle\nSome bold, italic and a link\.\none/);
 
   await page.keyboard.press('Enter');
   await page.evaluate(() => navigator.clipboard.writeText('https://example.com/some/page?x=1'));
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press('ControlOrMeta+v');
   await expect.poll(() => content(page)).toMatch(/\nhttps:\/\/example\.com\/some\/page\?x=1$/);
 });
 

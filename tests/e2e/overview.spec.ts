@@ -7,7 +7,7 @@ const open = (page: Page, path: string) => page.evaluate((p) => (window as any).
 const overview = (page: Page) => page.locator('aside.se-overview');
 
 async function toggleWithKeys(page: Page) {
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
 }
 const toggleOf = (page: Page, id: string) => overview(page).locator(`[data-section="${id}"] .se-ov-sec-toggle`);
 const countOf = (page: Page, id: string) => overview(page).locator(`[data-section="${id}"] .se-ov-sec-head .se-ov-count`);
@@ -35,7 +35,7 @@ test('toggle button + Ctrl+Alt+B + palette command show and hide the column', as
   await toggleWithKeys(page);
   await expect(overview(page)).toBeVisible();
 
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('toggle file overview');
   await expect(page.locator('.se-pal-item.selected')).toContainText('View: Toggle file overview');
   await page.keyboard.press('Enter');
@@ -67,11 +67,11 @@ test('shows outline, code blocks, links and info for the active note; follows ed
   await expect(col.locator('.se-ov-ol.is-active')).toContainText('Commands');
 
   // Live: a new heading appears after the short debounce; moving the cursor moves the highlight.
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n\n## Deploy steps\n');
   await expect(col.locator('.se-ov-ol .se-ov-text')).toHaveText(['Welcome', 'Commands', 'Deploy steps']);
   await expect(col.locator('.se-ov-ol.is-active')).toContainText('Deploy steps');
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect(col.locator('.se-ov-ol.is-active')).toContainText('Welcome');
 
   // Code block row → jumps into the block.
@@ -89,7 +89,7 @@ test('task checkbox in the overview toggles the task in the note (undoable)', as
   await expect(col.locator('[data-section="tasks"] .se-ov-count')).toHaveText('2/2');
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.editor.getContent())).toContain('- [x] Write the release notes');
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(col.locator('[data-section="tasks"] .se-ov-count')).toHaveText('1/2');
 });
 
@@ -208,12 +208,12 @@ test('empty sections start collapsed with 0 and open when they get entries; a to
   const content = () => page.evaluate(() => (window as any).__secEdit.editor.getContent());
   const before = await content();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n- [ ] Ship it');
   await expect(toggleOf(page, 'tasks')).toHaveAttribute('aria-expanded', 'true');
   await expect(countOf(page, 'tasks')).toHaveText('0/1');
   await expect(col.locator('.se-ov-task .se-ov-text')).toHaveText(['Ship it']);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(content).toBe(before);
   await expect(toggleOf(page, 'tasks')).toHaveAttribute('aria-expanded', 'false');
   await expect(countOf(page, 'tasks')).toHaveText('0');

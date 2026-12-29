@@ -55,7 +55,7 @@ test.describe('edit in the diff view', () => {
     await expect(diff.getByTestId('git-diff-stats')).toHaveText('+3 −3'); // live
     expect(disk(ws.root)).toBe(work.join('\n') + '\n');
 
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => disk(ws.root)).toContain('line 5 edited\n');
     await expect(dirtyTab(page, 'big.txt')).toHaveCount(0);
     await expect(diff.getByTestId('git-diff-editable')).not.toContainText('unsaved');
@@ -71,7 +71,7 @@ test.describe('edit in the diff view', () => {
     await expect(diff.locator('.cm-content')).toContainText('line 5 edited'); // the other blocks stay
     await expect(diff.getByTestId('git-diff-stats')).toHaveText('+2 −2');
     await expect(dirtyTab(page, 'big.txt')).toHaveCount(1);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(diff.locator('.cm-content')).toContainText('LINE 3');
     await expect(diff.locator('.cm-content')).toContainText('line 5 edited');
     await expect(dirtyTab(page, 'big.txt')).toHaveCount(0); // same text as on disk again
@@ -81,7 +81,7 @@ test.describe('edit in the diff view', () => {
     await endOf(page, 'LINE 25');
     await page.keyboard.press('Control+F7');
     await expect(diff.locator('.cm-content')).not.toContainText('LINE 25');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(diff.locator('.cm-content')).toContainText('LINE 25');
   });
 
@@ -198,7 +198,7 @@ test.describe('edit in the diff view', () => {
     expect(await ws.read('notes/kubernetes.md')).toBe(before); // not saved behind the user's back
     // The tab's own undo takes the diff's edit back; saving from the tab writes what is there.
     await page.evaluate(() => (window as any).__secEdit.openFile('notes/kubernetes.md'));
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('notes/kubernetes.md')).toContain('INSERTED LINE and more\n');
     await expect(dirtyTab(page, 'kubernetes.md')).toHaveCount(0);
   });
@@ -211,7 +211,7 @@ test.describe('edit in the diff view', () => {
     await ws.open(page);
     await gitReady(page);
     await page.evaluate(() => (window as any).__secEdit.openFile('win.txt'));
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.keyboard.type('Diff with last commit');
     await page.keyboard.press('Enter');
     const diff = page.locator('.se-git-diff');
@@ -222,15 +222,15 @@ test.describe('edit in the diff view', () => {
     // A change made in the tab (here: through the editor API) shows up in the open diff.
     await page.evaluate(() => (window as any).__secEdit.editor.applyChanges('win.txt', [{ from: 0, to: 0, insert: 'zero\n' }]));
     await expect(diff.locator('.cm-content')).toContainText('zero');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => fs.readFileSync(path.join(ws.root, 'win.txt'), 'utf8')).toBe('zero\r\none\r\nTWO\r\nthree 3\r\n');
     // Find works in the diff; Esc closes the find bar first, then the diff.
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     await expect(diff.locator('.cm-search')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(diff.locator('.cm-search')).toHaveCount(0);
     await expect(diff).toHaveCount(1);
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     expect(await page.evaluate(() => getSelection()!.toString())).toContain('three 3');
     await page.keyboard.press('Escape');
     await expect(diff).toHaveCount(0);

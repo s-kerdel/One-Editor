@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { test, expect, fs, path, privateClipboard } from './fixture';
 import { MCP_WRITES_ENABLED } from '../../../src/shared/mcp';
+import { FOLDS_CASE } from '../platform';
 
 const TOKEN = /one_[A-Za-z0-9_-]{43}/;
 const clipboardText = (app: ElectronApplication) => app.evaluate(({ clipboard }) => clipboard.readText());
@@ -19,7 +20,7 @@ const ready = (page: Page) => page.waitForFunction(() => !!(window as any).__sec
 const status = (page: Page) => page.evaluate(() => (window as any).__secEditMcp.status());
 
 async function openMcpSettings(page: Page) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-nav="mcp"]').click();
   await expect(page.locator('[data-testid="mcp-settings"]')).toBeVisible();
   await ready(page);
@@ -87,7 +88,9 @@ test('on (asks first), share a folder (dialog), allow writes (asks), setup snipp
   expect(answer).toEqual({ ok: true, result: { copied: true } });
   const server = await copiedServer(app);
   expect(server.env).toEqual({ ONE_MCP_TOKEN: raw });
-  expect(server.args.slice(-2)).toEqual(['--ozone-platform=headless', '--mcp-stdio']); // Linux: starts without a display
+  const headless = process.platform === 'linux' ? ['--ozone-platform=headless'] : []; // Linux: starts without a display
+  expect(server.args.slice(-1 - headless.length)).toEqual([...headless, '--mcp-stdio']);
+  if (!headless.length) expect(server.args.join(' ')).not.toContain('ozone');
   expect(server.args.join(' ')).not.toContain('one_'); // env, never argv
   const launch = (await status(page)).launch as { command: string; args: string[]; env: Record<string, string> };
   expect(launch.env).toEqual({}); // the page's copy has no token
@@ -163,28 +166,28 @@ test('several folders at once: one native confirm lists them and the refused one
 
   await expect(page.locator('[data-testid="mcp-add-folder"]')).toHaveText('Add folders…');
   await page.locator('[data-testid="mcp-add-folder"]').click();
+  // By path, the way the disk compares names: "Work Docs" comes before "a" on Linux, after "b" elsewhere.
+  const shared: Array<[string, string]> = [['notes', a], ['notes-2', b]];
+  shared.splice(FOLDS_CASE ? 2 : 0, 0, ['work-docs', w]);
+  const aliases = shared.map(([alias]) => alias);
   const rows = page.locator('[data-testid="mcp-folder"]');
   await expect(rows).toHaveCount(3);
-  expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-alias')))).toEqual(['work-docs', 'notes', 'notes-2']);
+  expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-alias')))).toEqual(aliases);
   await expect(rows.locator('[data-testid="mcp-mode-read"][aria-checked="true"]')).toHaveCount(3);
-  expect(file().folders.map((f: { alias: string; path: string; mode: string }) => [f.alias, f.path, f.mode])).toEqual([
-    ['work-docs', fs.realpathSync(w), 'read'],
-    ['notes', fs.realpathSync(a), 'read'],
-    ['notes-2', fs.realpathSync(b), 'read'],
-  ]);
+  expect(file().folders.map((f: { alias: string; path: string; mode: string }) => [f.alias, f.path, f.mode])).toEqual(shared.map(([alias, dir]) => [alias, fs.realpathSync(dir), 'read']));
   // ONE confirm for the batch (v0.5.3: the access choice is in it too): what is added (alias: real path),
   // the refused apart with a reason each, and read-only vs allow changes (+ the code-files checkbox).
   await expect.poll(() => boxes().length).toBe(1);
   const [box] = boxes();
   expect(box).toMatchObject({ title: 'Share 3 folders?', message: 'Share these 3 folders with MCP clients?', buttons: ['Add read-only', 'Add and allow changes', 'Cancel'] });
-  expect(box.detail).toContain(`Folders:\n• work-docs: ${fs.realpathSync(w)}\n• notes: ${fs.realpathSync(a)}\n• notes-2: ${fs.realpathSync(b)}`);
+  expect(box.detail).toContain(`Folders:\n${shared.map(([alias, dir]) => `• ${alias}: ${fs.realpathSync(dir)}`).join('\n')}`);
   expect(box.detail).toContain(`Not added:\n• ${gone}: Not a folder\n• ${el.userData}: This folder holds One’s own data`);
 
   // Straight through the bridge with paths: ignored, main opens its own dialog (the same five, now all
   // shared or refused) → only the reasons, an "OK" and no Add; nothing changes.
   const r = await page.evaluate(() => (window as any).secEditBridge.mcp.addFolder('/etc', ['/tmp'], { path: '/' }));
   expect(r.ok).toBe(true);
-  expect(r.result.folders.map((f: { alias: string }) => f.alias)).toEqual(['work-docs', 'notes', 'notes-2']);
+  expect(r.result.folders.map((f: { alias: string }) => f.alias)).toEqual(aliases);
   await expect.poll(() => boxes().length).toBe(2);
   expect(boxes()[1]).toMatchObject({ title: 'No folder added', buttons: ['OK'] });
   expect(boxes()[1].detail).toContain(`• ${a}: Already shared as “notes”`);

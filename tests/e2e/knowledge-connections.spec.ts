@@ -45,7 +45,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark') {
   }, theme);
 }
 async function runFromPalette(page: Page, title: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type(title);
   await expect(page.locator('.se-pal-item.selected')).toContainText(title);
@@ -56,7 +56,7 @@ test('Connections: incoming links with their line, Link turns a mention into a l
   await ws.write('notes/mention.md', '# Mention\n\nI should read the daily notes more often. See [[kubernetes]] and #journal.\n');
   await boot(page, ws);
   await openFile(page, 'notes/Daily notes.md');
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   const col = overview(page);
   const sec = col.locator('[data-section="connections"]');
   await openConnections(page);
@@ -96,7 +96,7 @@ test('Connections: Link all, local graph click opens a note, sub-sections rememb
   await ws.write('notes/b.md', '# B\n\nNothing about kubernetes here… well, once.\n');
   await boot(page, ws);
   await openFile(page, 'notes/kubernetes.md');
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   const col = overview(page);
   await openConnections(page);
   await expect(count(page, 'cn-mentions')).toHaveText('3');
@@ -114,10 +114,15 @@ test('Connections: Link all, local graph click opens a note, sub-sections rememb
   await col.getByRole('button', { name: '2', exact: true }).click();
   await expect(col.locator('.se-cn-graph')).toHaveAttribute('data-nodes', '4');
   await col.getByRole('button', { name: '1', exact: true }).click();
-  const pos = await canvas.evaluate((c: any) => c.__graph.nodeScreenPos('deep/nested/folder/Deep note.md'));
-  const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + pos.x, box.y + pos.y);
-  await expect(col.locator('.se-cn-graph-hint')).toHaveText('Deep note');
+  let pos = { x: 0, y: 0 };
+  let box = pos;
+  // The graph is still arranging itself after the depth change: aim again until the node is under the pointer.
+  await expect(async () => {
+    pos = await canvas.evaluate((c: any) => c.__graph.nodeScreenPos('deep/nested/folder/Deep note.md'));
+    box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + pos.x, box.y + pos.y);
+    await expect(col.locator('.se-cn-graph-hint')).toHaveText('Deep note', { timeout: 250 });
+  }).toPass({ timeout: 7000 });
   await shot(page, 'local-graph-dark', { ...(await col.locator('[data-section="connections"]').boundingBox())!, height: 260 });
   await page.mouse.click(box.x + pos.x, box.y + pos.y);
   await expect.poll(() => active(page)).toBe('deep/nested/folder/Deep note.md');
@@ -137,7 +142,7 @@ test('Connections starts collapsed with its count; opened, every part counts —
   await ws.write('notes/mention.md', '# Mention\n\nI should read the daily notes more often. See [[kubernetes]] and #journal.\n');
   await boot(page, ws);
   await openFile(page, 'notes/Daily notes.md');
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   const col = overview(page);
   const sec = col.locator('[data-section="connections"]');
   const head = sec.locator('.se-ov-sec-head .se-ov-count');
@@ -200,7 +205,7 @@ test('Ctrl+hover previews a linked note — its #heading section — in the edit
   await expect(pv).toHaveCount(0);
 
   // Ctrl held: the README#Commands section, not the start of README.
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(b.x + 12, b.y + b.height / 2);
   await expect(pv).toBeVisible();
   await expect(pv.locator('.se-linkpv-title')).toHaveText('README');
@@ -210,7 +215,7 @@ test('Ctrl+hover previews a linked note — its #heading section — in the edit
   // Placed under the link, inside the window.
   const p = (await pv.boundingBox())!;
   expect(p.y).toBeGreaterThanOrEqual(b.y + b.height);
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await shot(page, 'hover-preview-dark');
   await setTheme(page, 'light');
   await shot(page, 'hover-preview-light');
@@ -222,7 +227,7 @@ test('Ctrl+hover previews a linked note — its #heading section — in the edit
   // A Markdown link to a local note previews too (start of the note).
   const md = page.locator('.cm-content .se-mdlink', { hasText: 'the cheatsheet' });
   b = (await md.boundingBox())!;
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(b.x + 6, b.y + b.height / 2);
   await page.mouse.move(b.x + 14, b.y + b.height / 2);
   await expect(pv.locator('.se-linkpv-title')).toHaveText('kubernetes');
@@ -230,12 +235,12 @@ test('Ctrl+hover previews a linked note — its #heading section — in the edit
   // Moving off the link dismisses it.
   await page.mouse.move(b.x + 6, b.y - 40); // the heading above (not under: the popup is there)
   await expect(pv).toHaveCount(0);
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
 
   // Ctrl+click still opens.
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.click(b.x + 14, b.y + b.height / 2);
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect.poll(() => active(page)).toBe('notes/kubernetes.md');
 
   // Reading view: same popup, same section.
@@ -244,12 +249,12 @@ test('Ctrl+hover previews a linked note — its #heading section — in the edit
   const a = page.locator('.se-preview a.se-wikilink', { hasText: 'README' });
   await expect(a).toBeVisible();
   b = (await a.boundingBox())!;
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(b.x + 4, b.y + b.height / 2);
   await page.mouse.move(b.x + 10, b.y + b.height / 2);
   await expect(pv.locator('.se-linkpv-frag')).toHaveText('# Commands');
   await expect(pv.locator('.se-linkpv-body')).toContainText('git push');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await shot(page, 'hover-preview-reading-dark');
   // Scrolling dismisses.
   await page.mouse.wheel(0, 200);
@@ -298,7 +303,7 @@ test('on-demand index: Connections shows the note’s own links, then everything
   await ws.server.service.saveSettings({ 'search.indexing': 'onDemand' } as any);
   await ws.open(page);
   await openFile(page, 'notes/Daily notes.md');
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   const col = overview(page);
   await openConnections(page);
   await expect(col.locator('[data-section="connections"] .se-cn-build')).toBeVisible();
@@ -322,12 +327,12 @@ test('source mode: Ctrl+hover over a [[link]] previews it too', async ({ page, w
     const c = view.coordsAtPos(view.state.doc.toString().indexOf('[[kubernetes') + 5);
     return { x: c.left + 2, y: (c.top + c.bottom) / 2 };
   });
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(pt.x - 3, pt.y);
   await page.mouse.move(pt.x, pt.y);
   await expect(page.locator('.se-linkpv .se-linkpv-title')).toHaveText('kubernetes');
   await expect(page.locator('.se-linkpv .se-linkpv-body')).toContainText('Kubernetes cheatsheet');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
 });
 
 test('resting on a link, then pressing Ctrl, previews it even when the editor has no keyboard focus', async ({ page, ws }) => {
@@ -344,9 +349,9 @@ test('resting on a link, then pressing Ctrl, previews it even when the editor ha
   await page.mouse.move(b.x + 8, b.y + b.height / 2);
   await page.waitForTimeout(300);
   await expect(page.locator('.se-linkpv')).toHaveCount(0);
-  await page.keyboard.down('Control'); // no mouse move after this
+  await page.keyboard.down('ControlOrMeta'); // no mouse move after this
   await expect(page.locator('.se-linkpv .se-linkpv-title')).toHaveText('kubernetes');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
 });
 
 test('classic sidebar style, both themes (screenshots)', async ({ page, ws }) => {
@@ -355,7 +360,7 @@ test('classic sidebar style, both themes (screenshots)', async ({ page, ws }) =>
   await ws.write('notes/mention.md', '# Mention\n\nI should read the daily notes more often. See [[kubernetes]] and #journal.\n');
   await boot(page, ws);
   await openFile(page, 'notes/Daily notes.md');
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   await openConnections(page);
   await expect(overview(page).locator('[data-sub="cn-mentions"] .se-cn-mention')).toHaveCount(1);
   await page.waitForTimeout(300);

@@ -47,14 +47,14 @@ test('nothing indexes at launch; going to a file by name stays index-free; find 
   expect(backendIndexer(), 'indexer thread at launch').toBeNull();
   expect(await page.evaluate(() => (window as any).__secEditSearch?.status.value ?? 'idle')).toBe('idle');
 
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   await page.keyboard.type('kubernet');
   await expect(page.locator('.se-palette-list .se-pal-item').filter({ hasText: 'kubernetes' }).first()).toBeVisible();
   await page.waitForTimeout(500);
   expect(indexRequests, 'quick open by name').toEqual([]);
   await page.keyboard.press('Escape');
 
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   await page.getByLabel('Search query').fill('needle in a haystack');
   await expect(page.locator('.se-search-results, .se-search').getByText('Deep note').first()).toBeVisible({ timeout: 15000 });
   expect(indexRequests.length, 'the first search built the index').toBeGreaterThan(0);
@@ -66,7 +66,7 @@ test('opening backlinks builds the index (fresh window)', async ({ page }) => {
   await boot(page);
   await expect(page.getByTestId('index-on-demand')).toBeVisible();
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
-  await page.keyboard.press('Control+Alt+l');
+  await page.keyboard.press('ControlOrMeta+Alt+l');
   await expect(page.locator('.se-kn-backlinks').getByText('Daily notes').first()).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId('index-on-demand')).toHaveCount(0);
 });
@@ -74,7 +74,7 @@ test('opening backlinks builds the index (fresh window)', async ({ page }) => {
 test('the file overview explains links need the index and builds it on request', async ({ page }) => {
   await boot(page);
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
-  await page.keyboard.press('Control+Alt+b');
+  await page.keyboard.press('ControlOrMeta+Alt+b');
   const links = page.locator('[data-section="connections"]');
   await links.locator('.se-ov-sec-toggle').click(); // starts collapsed
   await expect(links).toContainText('built on demand');

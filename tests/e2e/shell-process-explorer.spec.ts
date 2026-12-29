@@ -13,7 +13,7 @@ const polls = (page: Page) => page.evaluate(() => (window as any).__secEditExplo
 /** The palette command toggles the dock. */
 async function toggleExplorer(page: Page) {
   await page.waitForFunction(() => !!(window as any).__secEditSearch, null, { timeout: 15000 }); // command lives in the idle chunk
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('Process explorer');
   await page.keyboard.press('Enter');
 }
@@ -22,7 +22,7 @@ async function editNote(page: Page) {
   await page.evaluate(() => (window as any).__secEdit.openFile('notes/Daily notes.md'));
   await expect(page.locator('.cm-content')).toContainText('Daily notes');
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
 }
 
 test('non-modal: the editor keeps focus and stays editable while the dock refreshes; rows by keyboard; Escape back to the editor', async ({ page, ws }) => {

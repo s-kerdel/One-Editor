@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import { test, expect, fs, path } from './fixture';
+import { isMac } from '../platform';
 
 test('launches fast and reports timings', async ({ el }) => {
   const { page, readyMs, timings } = await el.launch();
@@ -36,9 +37,9 @@ test('a single file given on the command line opens alone: no folder scanned, sa
   await expect(page.locator('.cm-content')).toContainText('Kubernetes cheatsheet');
   expect(await page.evaluate(() => (window as any).__secEdit.workspace.value)).toBeNull();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\nSaved alone');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => fsp.readFile(file, 'utf8')).toContain('Saved alone');
 });
 
@@ -58,9 +59,9 @@ test('edit + Ctrl+S writes to disk (CRLF preserved)', async ({ el }) => {
   await page.locator('.se-tree-row', { hasText: 'notes' }).first().click();
   await page.locator('.se-tree-row', { hasText: 'windows-crlf' }).click();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\nSaved from Electron');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => fsp.readFile(path.join(el.ws, 'notes', 'windows-crlf.md'), 'utf8')).toContain('Saved from Electron');
   const raw = await fsp.readFile(path.join(el.ws, 'notes', 'windows-crlf.md'), 'utf8');
   expect(raw.split('\n').every((l, i, a) => i === a.length - 1 || l.endsWith('\r'))).toBe(true);
@@ -74,7 +75,7 @@ test('delete moves the file to the trash (Electron hook → platform fallback)',
   await page.locator('.se-menu-item', { hasText: 'Delete' }).click();
   await page.locator('.se-dialog .se-btn.danger').click();
   await expect.poll(() => fs.existsSync(path.join(el.ws, 'README.md'))).toBe(false);
-  const trashed = fs.existsSync(path.join(xdg, 'Trash', 'files', 'README.md')) || fs.existsSync(path.join(process.env.HOME!, '.local/share/Trash/files/README.md'));
+  const trashed = isMac ? fs.existsSync(path.join(el.trash, 'README.md')) : fs.existsSync(path.join(xdg, 'Trash', 'files', 'README.md')) || fs.existsSync(path.join(process.env.HOME!, '.local/share/Trash/files/README.md'));
   expect(trashed).toBe(true);
 });
 
@@ -93,9 +94,9 @@ test('window size/position/maximized state persists across launches', async ({ e
 test('zoom keys change the web contents zoom and persist in settings', async ({ el }) => {
   const { app, page } = await el.launch();
   await page.locator('.se-tree-row', { hasText: 'README' }).click();
-  await page.keyboard.press('Control+=');
+  await page.keyboard.press('ControlOrMeta+=');
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())).toBeCloseTo(1.1, 2);
-  await page.keyboard.press('Control+0');
+  await page.keyboard.press('ControlOrMeta+0');
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())).toBeCloseTo(1, 2);
 });
 
@@ -137,7 +138,7 @@ test('closing with unsaved changes (autosave off) asks first', async ({ el }) =>
   void app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   const dlg = page.locator('.se-dialog');
   await expect(dlg).toContainText('Save changes');
-  const closed = app.waitForEvent('close');
+  const closed = (isMac ? page : app).waitForEvent('close'); // a Mac app outlives its last window
   await dlg.locator('.se-btn', { hasText: 'Save' }).last().click();
   await closed;
   expect(await fsp.readFile(path.join(el.ws, 'README.md'), 'utf8')).toContain('unsaved') // trailing space trimmed on save;

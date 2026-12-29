@@ -4,6 +4,7 @@
 import fsp from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
+import { BASH_RC, isMac } from '../platform';
 
 /** Visible terminal text (xterm's DOM renderer), nbsp → space. */
 const termText = (page: Page) => page.evaluate(() => (document.querySelector('.se-term-view .xterm-rows')?.textContent ?? '').replace(/ /g, ' '));
@@ -19,7 +20,7 @@ const active = (page: Page) => page.evaluate(() => {
 async function launch(el: Parameters<Parameters<typeof test>[2]>[0]['el'], extra: Record<string, string> = {}) {
   const home = path.join(el.tmp, 'home');
   await fsp.mkdir(home, { recursive: true });
-  await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+  await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
   return el.launch([el.ws], { env: { SHELL: '/bin/bash', HOME: home, ...extra } });
 }
 
@@ -100,7 +101,7 @@ test('Run in terminal from a note pastes without pressing Enter (editor + previe
 
   // Preview mode has the button too.
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+e');
+  await page.keyboard.press('ControlOrMeta+e');
   const code = page.locator('.se-preview .se-code').first();
   await code.hover();
   await code.locator('.se-code-run').click();
@@ -117,7 +118,7 @@ async function cellPoint(page: Page, row: number, col: number) {
   return { x: box.x + cell * (col + 0.5), y: box.y + box.height / 2, cell };
 }
 
-const linkHint = (page: Page) => page.locator('.se-term-view[title="Ctrl+click to open"]');
+const linkHint = (page: Page) => page.locator(`.se-term-view[title="${isMac ? 'Cmd' : 'Ctrl'}+click to open"]`);
 
 /**
  * Hover a link until xterm reports it (the "Ctrl+click to open" hint). Enters from the next cell each try:
@@ -144,9 +145,9 @@ test('file paths in the output open the file at that line (Ctrl+click)', async (
   const p = await cellPoint(page, await settled(), 'error at '.length + 3);
   await expect(async () => {
     await hoverLink(page, p);
-    await page.keyboard.down('Control');
+    await page.keyboard.down('ControlOrMeta');
     await page.mouse.click(p.x, p.y);
-    await page.keyboard.up('Control');
+    await page.keyboard.up('ControlOrMeta');
     await expect(page.locator('.se-tab.active')).toContainText('app.ts', { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.editor.getCursor())).toMatchObject({ line: 1, col: 6 }); // 0-based
@@ -205,7 +206,7 @@ test('Claude: preset in the shell picker + "Ask about selection" pre-fills a pro
 
   // From the focused terminal, Ctrl+Shift+P + typing goes to the palette (not into the shell);
   // "Ask about this file" reuses the same Claude terminal and appends to the unsent prompt.
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('ask about this file');
   await expect(page.getByRole('option', { name: 'Claude: Ask about this file' })).toBeVisible();
   await page.keyboard.press('Enter');
@@ -291,7 +292,7 @@ test('screenshots: shelf + classic, dark + light — tabs, launcher card, empty 
       const shot = (name: string) => page.screenshot({ path: path.join(out, `terminal-${style}-${theme}-${name}.png`) });
       await page.locator('.se-tree-row', { hasText: 'README.md' }).click();
       // Empty panel + launcher card (palette → "Terminal: New terminal with…").
-      await page.keyboard.press('Control+Shift+p');
+      await page.keyboard.press('ControlOrMeta+Shift+p');
       await page.keyboard.type('new terminal with');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('terminal-launcher')).toBeVisible();
@@ -327,6 +328,7 @@ test('screenshots: shelf + classic, dark + light — tabs, launcher card, empty 
 });
 
 test('GPU: "auto" stays on the DOM renderer with software WebGL; "on" uses WebGL and falls back to DOM on context loss', async ({ el }) => {
+  test.skip(isMac, 'the tests run with --disable-gpu, which leaves a Mac without WebGL');
   const { page } = await launch(el);
   await openTerminal(page);
   const renderer = () => page.evaluate(() => (window as any).__secEditTerminal.manager.active.view.renderer());

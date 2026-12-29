@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type WsFixture } from './harness';
 import { appRegionReport, forceIntegratedFrame } from './frame-regions';
+import { BACK, BACK_LABEL, FORWARD_LABEL, isMac, keyPattern } from './platform';
 
 const A = 'navb/alpha.md';
 const B = 'navb/beta.md';
@@ -66,8 +67,8 @@ test('greyed out at the ends and live; clicks step back / forward and leave the 
   expect(await off(page)).toEqual([false, true]);
   await open(page, C, 0);
 
-  await expect(back(page)).toHaveAttribute('title', 'Go back (Alt+←) · mouse back button\nRight-click or hold: recent places');
-  await expect(fwd(page)).toHaveAttribute('title', /^Go forward \(Alt\+→\) · mouse forward button/);
+  await expect(back(page)).toHaveAttribute('title', `Go back (${BACK_LABEL}) · mouse back button\nRight-click or hold: recent places`);
+  await expect(fwd(page)).toHaveAttribute('title', new RegExp(`^Go forward \\(${keyPattern(FORWARD_LABEL)}\\) · mouse forward button`));
 
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
   await back(page).click();
@@ -88,7 +89,7 @@ test('greyed out at the ends and live; clicks step back / forward and leave the 
   await expect.poll(() => where(page)).toBe(`${C}:0`);
   await expect.poll(() => off(page)).toEqual([false, true]);
   // The keys move the same history, and the buttons follow.
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${B}:3`);
   await expect.poll(() => off(page)).toEqual([false, false]);
   // A new navigation drops the forward places.
@@ -157,15 +158,17 @@ test('long press opens the list without stepping; the keyboard reaches it (Shift
   await expect(menu(page)).toHaveCount(0);
 
   // Keyboard: the button is focusable; Shift+F10 opens the list with the focus in it, Esc gives it back.
+  // macOS has no context-menu key: there a right-click on the focused button stands in for it.
+  const openList = () => (isMac ? back(page).click({ button: 'right' }) : page.keyboard.press('Shift+F10'));
   await back(page).focus();
-  await page.keyboard.press('Shift+F10');
+  await openList();
   await expect(menu(page)).toBeVisible();
   await expect(menu(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
   await expect(back(page)).toBeFocused();
   // Again; ↓ ↓ Enter picks the second row.
-  await page.keyboard.press('Shift+F10');
+  await openList();
   await expect(menu(page)).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
@@ -227,13 +230,13 @@ test('placement: status bar start (← → │ folder) in shelf, classic and zen
   // Shelf, sidebar shown / hidden: the strip is just the tabs (the reveal button keeps its own cell).
   expect(await topline(page)).toEqual(['se-tabbar']);
   await checkStatus('shelf');
-  await page.keyboard.press('Control+Shift+b');
+  await page.keyboard.press('ControlOrMeta+Shift+b');
   expect(await topline(page)).toEqual(['se-shelf-reveal', 'se-tabbar']);
   const [reveal, tabs] = [await rect(page, '.se-shelf-reveal'), await rect(page, '.se-tabbar')];
   expect(Math.abs(reveal.right - tabs.x)).toBeLessThan(0.5);
   expect(await page.locator('.se-shelf-reveal').evaluate((e) => getComputedStyle(e).borderRightWidth)).toBe('1px');
   await checkStatus('shelf, sidebar hidden');
-  await page.keyboard.press('Control+Shift+b');
+  await page.keyboard.press('ControlOrMeta+Shift+b');
 
   // Light theme: the same, the rule in the light border colour.
   await setSettings({ theme: 'light' });
@@ -248,35 +251,35 @@ test('placement: status bar start (← → │ folder) in shelf, classic and zen
   expect(r.leaks).toEqual([]);
 
   // Classic: the full-width status bar, same start.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="sidebarStyle"] [data-value="classic"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-root.ui-classic .se-activity')).toBeVisible();
   await expect(page.locator('.se-root.ui-classic > .se-status .se-navbtns')).toBeVisible();
   expect(await topline(page)).toEqual(['se-tabbar']);
   await checkStatus('classic');
-  await page.keyboard.press('Control+Shift+b');
+  await page.keyboard.press('ControlOrMeta+Shift+b');
   await checkStatus('classic, sidebar hidden');
-  await page.keyboard.press('Control+Shift+b');
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+Shift+b');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="sidebarStyle"] [data-value="shelf"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-root.ui-shelf')).toBeVisible();
 
   // Zen (windowed): no status bar, so no arrows — the keys still step. With zen.keepStatusBar they come back.
   await setSettings({ 'zen.fullScreen': false });
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root.se-zen')).toBeVisible();
   await expect(page.locator('.se-status')).toHaveCount(0);
   expect(await topline(page)).toEqual(['se-tabbar']);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:0`);
   await setSettings({ 'zen.keepStatusBar': true });
   await checkStatus('zen + status bar');
   await expect(page.locator('.se-tabbar-tools .se-zen-btn')).toBeVisible();
   await fwd(page).click();
   await expect.poll(() => where(page)).toBe(`${B}:0`);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root.se-zen')).toHaveCount(0);
 });
 
@@ -284,7 +287,7 @@ test('Settings → Appearance → "Back and forward buttons" hides them; the key
   await boot(page, ws);
   await open(page, A, 0);
   await open(page, B, 0);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const sw = page.locator('[data-setting="nav.buttons"]');
   await expect(sw).toHaveAttribute('aria-checked', 'true'); // shown by default
   await sw.click();
@@ -294,14 +297,14 @@ test('Settings → Appearance → "Back and forward buttons" hides them; the key
   // The rule goes with them: the folder button starts the status bar.
   expect((await statusStart(page))[0]).toBe(FOLDER);
   expect(await topline(page)).toEqual(['se-tabbar']);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => where(page)).toBe(`${A}:0`);
   // Remembered across a reload (settings.json), then back on.
   await page.reload();
   await page.waitForSelector('html[data-ready="true"]');
   await expect(page.locator('.se-tabbar')).toBeVisible();
   await expect(page.locator('.se-navbtns')).toHaveCount(0);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-setting="nav.buttons"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.se-navbtns')).toBeVisible();

@@ -31,9 +31,9 @@ async function setup(page: Page, ws: { root: string; open(p: Page): Promise<void
 async function pasteAtEnd(page: Page, file: string, text: string, raw = false) {
   await openNote(page, file);
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.evaluate((t) => navigator.clipboard.writeText(t), text);
-  await page.keyboard.press(raw ? 'Control+Shift+v' : 'Control+v');
+  await page.keyboard.press(raw ? 'ControlOrMeta+Shift+v' : 'ControlOrMeta+v');
 }
 
 test.describe('trailing whitespace', () => {
@@ -45,7 +45,7 @@ test.describe('trailing whitespace', () => {
     await setup(page, ws);
     await pasteAtEnd(page, 'ops/out.md', PADDED);
     await expect.poll(() => content(page)).toBe('Output:\ndrwxr-xr-x  2 root root 4096 .\n-rw-r--r--  1 root root  220 .bashrc\n');
-    await page.keyboard.press('Control+z'); // one undo step
+    await page.keyboard.press('ControlOrMeta+z'); // one undo step
     await expect.poll(() => content(page)).toBe('Output:\n');
     await pasteAtEnd(page, 'ops/run.ts', 'let b = 2;    \nlet c = 3;\t\n');
     await expect.poll(() => content(page)).toBe('const a = 1;\nlet b = 2;\nlet c = 3;\n');
@@ -61,9 +61,9 @@ test.describe('trailing whitespace', () => {
     await pasteAtEnd(page, 'ops/conf.yaml', TERMINAL);
     await expect.poll(() => content(page)).toBe(TERMINAL_LINES);
     // Ctrl+Shift+V: exactly as copied (one long padded line).
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
-    await page.keyboard.press('Control+Shift+v');
+    await page.keyboard.press('ControlOrMeta+Shift+v');
     await expect.poll(() => content(page)).toBe(TERMINAL);
   });
 
@@ -73,12 +73,12 @@ test.describe('trailing whitespace', () => {
     await page.locator('.cm-line', { hasText: 'edit me' }).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' now \t');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('ops/keep.md')).toBe('untouched  \nedit me now\nalso untouched  \n');
     expect(await content(page)).toBe('untouched  \nedit me now\nalso untouched  \n');
     // Three spaces before a line with text = a Markdown hard break: kept as exactly two.
     await page.keyboard.type('   ');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('ops/keep.md')).toBe('untouched  \nedit me now  \nalso untouched  \n');
   });
 
@@ -97,9 +97,9 @@ test.describe('trailing whitespace', () => {
     await setup(page, ws, { 'editor.trimPaste.markdown': false, 'editor.trimOnSave.markdown': 'off' });
     await pasteAtEnd(page, 'ops/out.md', 'padded   \n');
     await expect.poll(() => content(page)).toBe('Output:\npadded   \n');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('ops/out.md')).toBe('Output:\npadded   \n');
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await page.keyboard.type('Trim trailing whitespace');
     await page.keyboard.press('Enter');
     await expect.poll(() => content(page)).toBe('Output:\npadded\n');

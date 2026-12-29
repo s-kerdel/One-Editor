@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 import { openNote, content, cursorTo } from './editor-helpers';
+import { keyLabel, keyPattern } from './platform';
 
 const editorFocused = (page: Page) => page.evaluate(() => document.activeElement?.classList.contains('cm-content') ?? false);
 const setViewMode = (page: Page, mode: string) =>
@@ -33,7 +34,7 @@ async function rightClickText(page: Page, needle: string) {
 }
 
 async function palette(page: Page, title: string) {
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type(title);
   await expect(page.locator('.se-pal-item.selected')).toContainText(title, { ignoreCase: true });
   await page.keyboard.press('Enter');
@@ -74,7 +75,7 @@ test('toolbar: shown in live mode only, buttons keep focus + selection, active s
   await bar.locator('.se-fmt-block').click();
   const menu = page.locator('.se-fmt-menu');
   await expect(menu.locator('.se-menu-item')).toHaveCount(7);
-  await expect(menu.locator('.se-menu-item', { hasText: 'Heading 2' })).toContainText('Ctrl+2');
+  await expect(menu.locator('.se-menu-item', { hasText: 'Heading 2' })).toContainText(keyLabel('Ctrl+2'));
   await menu.locator('.se-menu-item', { hasText: 'Heading 2' }).click();
   await expect(menu).toHaveCount(0);
   expect(await content(page)).toContain('## Some **bold**');
@@ -96,7 +97,7 @@ test('toolbar: shown in live mode only, buttons keep focus + selection, active s
   await bar.locator('[data-tool="bold"]').hover();
   await expect(page.locator('.se-fmt-tip')).toBeVisible();
   await expect(page.locator('.se-fmt-tip')).toContainText('Bold');
-  await expect(page.locator('.se-fmt-tip')).toContainText('Ctrl+B');
+  await expect(page.locator('.se-fmt-tip')).toContainText(keyLabel('Ctrl+B'));
 
   // Hidden in source / split / reading view.
   for (const m of ['source', 'split', 'preview']) {
@@ -122,7 +123,7 @@ test('toolbar: keyboard access (Alt+F10, arrows, Enter, Escape), overflow menu, 
   await expect(block).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-tool="bold"]')).toBeFocused();
-  await expect(page.locator('.se-fmt-tip')).toContainText('Ctrl+B');
+  await expect(page.locator('.se-fmt-tip')).toContainText(keyLabel('Ctrl+B'));
   await page.keyboard.press('Enter');
   expect(await content(page)).toContain('**alpha** beta');
   expect(await editorFocused(page)).toBe(true);
@@ -230,8 +231,8 @@ test('context menu paste without clipboard permission shows a hint instead of fa
   });
   const line = (await page.locator('.cm-line', { hasText: 'abc' }).boundingBox())!;
   await page.mouse.click(line.x + 10, line.y + line.height / 2, { button: 'right' });
-  await page.locator('.se-menu .se-menu-item', { hasText: /^Paste\s*Ctrl\+V$/ }).click();
-  await expect(page.locator('.se-toast')).toContainText('Press Ctrl+V');
+  await page.locator('.se-menu .se-menu-item', { hasText: new RegExp(`^Paste\\s*${keyPattern('Ctrl+V')}$`) }).click();
+  await expect(page.locator('.se-toast')).toContainText(`Press ${keyLabel('Ctrl+V')}`);
   expect(await content(page)).toBe('abc\n');
 });
 
@@ -299,7 +300,7 @@ test('language override: markdown → code view and back keeps the doc + undo; g
   await expect(page.locator('.se-fmtbar')).toBeVisible();
   // Undo history survived both switches.
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => content(page)).not.toContain('typed');
 
   // A code file can be switched too; picking its own language = auto.

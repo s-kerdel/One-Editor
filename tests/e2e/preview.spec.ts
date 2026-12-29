@@ -177,7 +177,7 @@ test('README: Shiki highlighting, copy button, wikilink navigation, live update 
 
   // Typing in the editor updates the preview.
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n\nTyped ==live== text');
   await expect(pv.locator('mark')).toHaveText('live');
   // …without re-highlighting the untouched code block (same DOM node survives).
@@ -352,7 +352,7 @@ test('commands: export to HTML, copy as HTML, print', async ({ page, ws, context
   await ws.write('Showcase.md', SHOWCASE);
   await start(page, ws, 'Showcase.md');
   const run = async (title: string) => {
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await expect(page.getByRole('dialog').locator('input')).toBeFocused();
     await page.keyboard.type(title);
     await page.keyboard.press('Enter');

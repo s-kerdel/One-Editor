@@ -4,7 +4,7 @@ import { test, expect } from './harness';
 
 test('Developer: Show GPU status — renderer view in browser mode, Copy / Close', async ({ page, ws }) => {
   await ws.open(page);
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('Show GPU status');
   await expect(page.getByRole('dialog').getByText('Developer: Show GPU status').first()).toBeVisible();
   await page.keyboard.press('Enter');

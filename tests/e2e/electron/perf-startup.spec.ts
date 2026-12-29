@@ -53,7 +53,7 @@ test('index on demand: launch starts no indexer, readers or search workers; find
   expect(ui, 'search shard workers').toEqual({ status: 'idle', shards: 0 });
   await expect(page.getByTestId('index-on-demand')).toBeVisible();
 
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   await page.getByLabel('Search query').fill('needle in a haystack');
   await expect(page.locator('.se-search').getByText('Deep note').first()).toBeVisible({ timeout: 30000 });
   expect(await app.evaluate(() => !!(globalThis as any).__secEditService?.workspace?.host)).toBe(true);

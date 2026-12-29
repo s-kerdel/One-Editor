@@ -40,7 +40,7 @@ test('+ and Mod-Alt-n make memory-only Markdown tabs; closing asks only when the
   await expect(tab(page, 'untitled-1.md')).toHaveClass(/dirty/);
 
   // Shortcut: a second one, numbered on.
-  await page.keyboard.press('Control+Alt+n');
+  await page.keyboard.press('ControlOrMeta+Alt+n');
   await expect(tab(page, 'untitled-2.md')).toHaveClass(/active/);
   await expect.poll(() => content(page)).toBe('');
 
@@ -92,7 +92,7 @@ test('language picker works on a scratch tab; Ctrl+S asks a name and makes it a 
   await expect(tab(page, 'untitled-1.json')).toHaveClass(/dirty/);
 
   // Ctrl+S = Save As: a name prompt (inside the folder), not a silent write.
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dialog(page)).toContainText('Save untitled-1.json as');
   const input = dialog(page).locator('input');
   await expect(input).toHaveValue(/\.json$/); // the chosen language gives the suggested extension
@@ -145,7 +145,7 @@ test('Save As: spaces around a path segment are trimmed and another extension dr
   expect(fs.existsSync(path.join(ws.root, '::scratch:'))).toBe(false);
 
   await tab(page, 'untitled-1.json').click();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await dialog(page).locator('input').fill(' notes / scratch-out.md ');
   await dialogBtn(page, 'Save').click();
   await expect.poll(() => ws.read('notes/scratch-out.md').catch(() => null)).toContain('plain words');
@@ -192,7 +192,7 @@ test('right-click on + asks for the file type (extension picker, like "New note"
   expect(await diskFiles(ws.root)).toEqual(diskBefore);
 
   // Save As suggests the same type and keeps it when none is typed.
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(dialog(page).locator('input')).toHaveValue(/^untitled-\d+\.json$/);
   await dialog(page).locator('input').fill('notes/typed');
   await dialogBtn(page, 'Save').click();

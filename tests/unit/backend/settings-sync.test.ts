@@ -11,19 +11,36 @@ import { withFileLock } from '../../../src/backend/filelock';
 let tmp: string;
 let cfg: string;
 const services: BackendService[] = [];
+const probes: fs.FSWatcher[] = [];
 beforeEach(async () => {
   tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'sec-settings-sync-'));
   cfg = path.join(tmp, 'config');
 });
 afterEach(async () => {
   for (const s of services.splice(0)) s.dispose();
+  for (const p of probes.splice(0)) p.close();
   await fsp.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 });
 });
+
+/**
+ * macOS: each new fs.watch restarts the process's one event stream, and a change made meanwhile is never reported (on a
+ * busy machine: half of those made right after a second watch). So: a watch of our own, written to until it hears it.
+ * It stays open: closing it is a restart too.
+ */
+async function eventsFlow() {
+  let heard = false;
+  probes.push(fs.watch(cfg, { persistent: false }, (_e, name) => void (heard ||= name === 'probe')));
+  await vi.waitFor(() => {
+    if (!heard) fs.writeFileSync(path.join(cfg, 'probe'), String(Date.now()));
+    expect(heard).toBe(true);
+  });
+}
 
 async function service(kind: 'desktop' | 'web' = 'desktop') {
   const s = new BackendService(cfg, { sessionKind: kind });
   services.push(s);
   await s.getSettings(); // loaded = an in-memory copy that the other side's writes make stale
+  if (process.platform === 'darwin') await eventsFlow();
   return s;
 }
 const disk = () => JSON.parse(fs.readFileSync(path.join(cfg, 'settings.json'), 'utf8'));

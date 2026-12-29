@@ -1,12 +1,12 @@
 // Shell E2E (browser mode): file tree ops, tabs, view modes, settings, external changes, keyboard flows.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
+import { privateTrash } from './platform';
 
 // Deletes go to a private "trash" instead of the real ~/.local/share/Trash.
-process.env.SEC_EDIT_TRASH_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'sec-edit-e2e-trash-'));
+privateTrash();
 
 const row = (page: Page, name: string) => page.locator('.se-tree-row', { hasText: name }).first();
 const tab = (page: Page, name: string) => page.locator('.se-tab', { hasText: name });
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 test('new note via Mod-n: created, opened, named inline, then typing goes into it', async ({ page, ws }) => {
   await ws.open(page);
   await row(page, 'README').click();
-  await page.keyboard.press('Control+n');
+  await page.keyboard.press('ControlOrMeta+n');
   await expect.poll(() => exists(ws.root, 'untitled-1.md')).toBe(true);
   const input = page.locator('.se-tree-input');
   await expect(input).toBeFocused();
@@ -162,10 +162,10 @@ test('tabs: middle-click close, close others, Ctrl-Tab MRU, reorder by drag', as
   await expect.poll(async () => (await app(page)).tabs).toEqual(['README.md', 'code/app.ts', 'code/query.sql']);
 
   // MRU: query.sql (current) → app.ts
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.keyboard.press('Tab');
   await expect(page.locator('.se-switcher')).toBeVisible();
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect.poll(async () => (await app(page)).active).toBe('code/app.ts');
 
   await tab(page, 'README.md').dragTo(tab(page, 'query.sql'), { targetPosition: { x: 60, y: 10 } });
@@ -183,16 +183,16 @@ test('view modes: Mod-e, Mod-\\, switch buttons; split divider resizes', async (
   await ws.open(page);
   await row(page, 'README').click();
   await expect(page.locator('.se-tab.active')).toContainText('README');
-  await page.keyboard.press('Control+e');
+  await page.keyboard.press('ControlOrMeta+e');
   await expect(page.locator('.se-editor-area.mode-preview')).toBeVisible();
   await expect(page.locator('.se-preview-host')).toContainText('Welcome');
-  await page.keyboard.press('Control+e');
+  await page.keyboard.press('ControlOrMeta+e');
   await expect(page.locator('.se-editor-area.mode-live')).toBeVisible();
-  await page.keyboard.press('Control+\\');
+  await page.keyboard.press('ControlOrMeta+\\');
   await expect(page.locator('.se-editor-area.mode-split')).toBeVisible();
   const sash = page.locator('.se-split-sash');
   const box = (await page.locator('.se-editor-panes').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 200);
+  await sash.hover(); // waits until it stands still and takes the pointer
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.3, box.y + 200, { steps: 4 });
   await page.mouse.up();
@@ -206,7 +206,7 @@ test('view modes: Mod-e, Mod-\\, switch buttons; split divider resizes', async (
 
 test('settings overlay: theme switches live and persists; toggles save', async ({ page, ws }) => {
   await ws.open(page);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg).toBeVisible();
   await dlg.locator('.se-seg-btn[data-value="light"]').click();
@@ -238,7 +238,7 @@ test('external change reloads a clean doc; dirty doc gets a non-blocking conflic
   await expect(page.locator('.se-banner')).toHaveCount(0);
 
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\nmy edit');
   await ws.write('README.md', '# Changed again\n');
   await expect(page.locator('.se-banner')).toContainText('changed on disk');
@@ -265,9 +265,9 @@ test('status bar: language, CRLF shown and toggled, word count', async ({ page, 
 
 test('sidebar: toggle with Mod-Shift-b, resize persists in session, panels switch', async ({ page, ws }) => {
   await ws.open(page);
-  await page.keyboard.press('Control+Shift+B');
+  await page.keyboard.press('ControlOrMeta+Shift+B');
   await expect(page.locator('.se-sidebar')).toHaveCount(0);
-  await page.keyboard.press('Control+Shift+B');
+  await page.keyboard.press('ControlOrMeta+Shift+B');
   await expect(page.locator('.se-sidebar')).toBeVisible();
   const sb = (await page.locator('.se-sidebar').boundingBox())!;
   await page.mouse.move(sb.x + sb.width, sb.y + 300);

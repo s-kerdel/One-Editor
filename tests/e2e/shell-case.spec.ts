@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
+import { FOLDS_CASE, privateTrash } from './platform';
 
 // Deletes go to a private "trash" (inside the project's .tmp) instead of the real ~/.local/share/Trash.
-process.env.SEC_EDIT_TRASH_DIR ??= fs.mkdtempSync(path.resolve('.tmp/e2e-trash-'));
+privateTrash();
 
 const row = (page: Page, rel: string) => page.locator(`.se-tree-row[data-path="${rel}"]`);
 const tab = (page: Page, rel: string) => page.locator(`.se-tab[data-path="${rel}"]`);
@@ -57,7 +58,7 @@ async function deleteRow(page: Page, rel: string) {
 }
 
 async function quickOpen(page: Page, q: string) {
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   await input.fill(q);
@@ -65,6 +66,7 @@ async function quickOpen(page: Page, q: string) {
 }
 
 test('Note.md + note.md, Docs/ + docs/: deleting one keeps the other everywhere', async ({ page, ws }) => {
+  test.skip(FOLDS_CASE, 'needs a disk that tells Note.md from note.md');
   fs.mkdirSync(path.join(ws.root, 'cases'));
   fs.writeFileSync(path.join(ws.root, 'linker.md'), '# Linker\n\nSee [[cases/Note]] here.\n\nAnd [[cases/note]] there.\n');
   await ws.open(page);
@@ -98,7 +100,7 @@ test('Note.md + note.md, Docs/ + docs/: deleting one keeps the other everywhere'
   await expect(row(page, 'cases/docs')).toHaveCount(0);
 
   // Search, quick open, links and recent files still know the survivor (and only it).
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   await page.getByLabel('Search query').fill('zebracase');
   await expect(page.locator('.se-sr-match[data-path="cases/Note.md"]')).toHaveCount(1);
   await page.getByLabel('Search query').fill('yakcase');
@@ -136,11 +138,26 @@ test('case-only rename a.md → A.md, and a rename onto an existing other-case f
   fs.mkdirSync(path.join(ws.root, 'cases'));
   fs.writeFileSync(path.join(ws.root, 'cases', 'a.md'), 'small a\n');
   fs.writeFileSync(path.join(ws.root, 'cases', 'b.md'), 'small b\n');
-  fs.writeFileSync(path.join(ws.root, 'cases', 'B.md'), 'big B\n');
+  if (!FOLDS_CASE) fs.writeFileSync(path.join(ws.root, 'cases', 'B.md'), 'big B\n'); // else it is b.md itself
   await ws.open(page);
   await row(page, 'cases').click();
   await row(page, 'cases/a.md').click();
   await expect(tab(page, 'cases/a.md')).toBeVisible();
+
+  // b.md → B.md: B.md is another file here, so this is a clash, not a case-only rename.
+  const clash = async () => {
+    await row(page, 'cases/b.md').click();
+    await page.locator('.se-tree').focus();
+    await page.keyboard.press('F2');
+    await page.locator('.se-tree-input').fill('B.md');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.se-tree-error')).toContainText('already exists');
+    await page.keyboard.press('Escape');
+    expect(fs.readFileSync(path.join(ws.root, 'cases', 'b.md'), 'utf8')).toBe('small b\n');
+    expect(fs.readFileSync(path.join(ws.root, 'cases', 'B.md'), 'utf8')).toBe('big B\n');
+    await expect(row(page, 'cases/b.md')).toBeVisible();
+    await expect(row(page, 'cases/B.md')).toBeVisible();
+  };
 
   await page.locator('.se-tree').focus();
   await page.keyboard.press('F2');
@@ -149,20 +166,9 @@ test('case-only rename a.md → A.md, and a rename onto an existing other-case f
   await expect(row(page, 'cases/A.md')).toBeVisible();
   await expect(row(page, 'cases/a.md')).toHaveCount(0);
   await expect(tab(page, 'cases/A.md')).toBeVisible();
-  expect(onDisk(ws.root, 'cases')).toEqual(['A.md', 'B.md', 'b.md']);
+  expect(onDisk(ws.root, 'cases')).toEqual(FOLDS_CASE ? ['A.md', 'b.md'] : ['A.md', 'B.md', 'b.md']);
 
-  // b.md → B.md: B.md is another file here, so this is a clash, not a case-only rename.
-  await row(page, 'cases/b.md').click();
-  await page.locator('.se-tree').focus();
-  await page.keyboard.press('F2');
-  await page.locator('.se-tree-input').fill('B.md');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.se-tree-error')).toContainText('already exists');
-  await page.keyboard.press('Escape');
-  expect(fs.readFileSync(path.join(ws.root, 'cases', 'b.md'), 'utf8')).toBe('small b\n');
-  expect(fs.readFileSync(path.join(ws.root, 'cases', 'B.md'), 'utf8')).toBe('big B\n');
-  await expect(row(page, 'cases/b.md')).toBeVisible();
-  await expect(row(page, 'cases/B.md')).toBeVisible();
+  if (!FOLDS_CASE) await clash();
 
   // An external case-only rename (git checkout, terminal) leaves exactly one row.
   fs.renameSync(path.join(ws.root, 'cases', 'A.md'), path.join(ws.root, 'cases', 'aa.md'));

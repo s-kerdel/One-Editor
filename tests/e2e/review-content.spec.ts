@@ -152,7 +152,7 @@ test.describe('untrusted note content', () => {
         app.settings.value = await app.backend.saveSettings({ 'preview.remoteImages': 'never' });
         app.events.emit('settings:changed', app.settings.value);
       });
-      await page.keyboard.press('Control+Shift+p');
+      await page.keyboard.press('ControlOrMeta+Shift+p');
       await page.keyboard.type('Images from the internet: use the default for this folder');
       await expect(page.getByRole('dialog').getByText('use the default for this folder').first()).toBeVisible();
       await page.keyboard.press('Enter');

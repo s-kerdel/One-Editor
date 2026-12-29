@@ -76,7 +76,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const o of open.splice(0)) o.dispose();
-  await fsp.rm(tmp, { recursive: true, force: true });
+  await fsp.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 }); // a write still landing (text cache) makes one rmdir fail
 });
 
 describe('H3: page writes, moves, deletes and reads are race-safe', () => {

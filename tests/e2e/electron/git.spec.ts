@@ -6,6 +6,7 @@ import http from 'node:http';
 import type { Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
 import { bareRemote, git, initRepo, isolateGit, lastSubject } from '../git-helpers';
+import { BASH_RC } from '../platform';
 
 isolateGit();
 const gitEnv = () => ({ GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL!, GIT_CONFIG_NOSYSTEM: '1' });
@@ -16,7 +17,7 @@ const termText = (page: Page) => page.evaluate(() => (document.querySelector('.s
 async function launch(el: Parameters<Parameters<typeof test>[2]>[0]['el']) {
   const home = path.join(el.tmp, 'home');
   await fsp.mkdir(home, { recursive: true });
-  await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+  await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
   return el.launch([el.ws], { env: { ...gitEnv(), SHELL: '/bin/bash', HOME: home } });
 }
 
@@ -38,7 +39,7 @@ test('marks, branch item, change bars + revert, diff view; an outside commit ref
   await expect(page.locator('.se-git-bar')).toHaveCount(0);
 
   await page.evaluate(() => (window as any).__secEdit.openFile('notes/kubernetes.md'));
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('Diff with last commit');
   await page.keyboard.press('Enter');
   await expect(page.locator('.se-git-diff').getByTestId('git-diff-stats')).toHaveText('+2 −0');
@@ -59,7 +60,7 @@ test('pane: commit + publish to a bare remote, switch branch, resolve a conflict
   fs.appendFileSync(path.join(el.ws, 'README.md'), '\nmore\n');
   const { page } = await launch(el);
   await gitReady(page);
-  await page.keyboard.press('Control+Shift+G');
+  await page.keyboard.press('ControlOrMeta+Shift+G');
   const scm = page.getByTestId('scm');
   await expect(scm.locator('[data-group="changes"] .se-scm-row[data-path="README.md"]')).toBeVisible();
   await scm.getByLabel('Commit message').fill('Readme');
@@ -87,10 +88,11 @@ test('pane: commit + publish to a bare remote, switch branch, resolve a conflict
   await scm.locator('[data-group="conflicts"] .se-scm-row[data-path="code/query.sql"]').click();
   await expect(page.locator('.cm-line.se-git-cf-marker')).toHaveCount(3);
   await page.locator('.se-git-cf-btn.current').click();
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const c = scm.locator('[data-group="conflicts"] .se-scm-row[data-path="code/query.sql"]');
   await c.hover();
   await c.locator('.resolve').click();
+  await expect(c).toHaveCount(0); // a commit before that is refused: "Resolve the merge conflicts first"
   await scm.locator('.se-scm-commit-btn').click();
   await expect(scm.locator('.se-scm-state')).toHaveCount(0);
   expect(fs.readFileSync(path.join(el.ws, 'code/query.sql'), 'utf8')).toBe('select 1;\n');

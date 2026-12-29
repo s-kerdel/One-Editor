@@ -23,14 +23,14 @@ const status = (page: Page) => page.evaluate(() => (window as any).__secEditWebS
 const refused = (url: string) => fetch(url).then(() => false, () => true);
 
 async function runCommand(page: Page, text: string, id: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type(text);
   await expect(page.locator('.se-pal-item').first()).toHaveAttribute('data-command-id', id);
   await page.keyboard.press('Enter');
 }
 
 async function openBrowserModeSettings(page: Page) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-nav="webserver"]').click();
   await expect(page.locator('[data-testid="webserver-settings"]')).toBeVisible();
 }
@@ -317,7 +317,7 @@ test('desktop and a browser tab share settings: both changes survive, each sees 
     const setting = (p: Page, k: string) => p.evaluate((key) => (window as any).__secEdit.settings.value[key], k);
 
     // At the same time: the desktop turns word wrap off (Settings), the browser switches the theme (palette).
-    await page.keyboard.press('Control+,');
+    await page.keyboard.press('ControlOrMeta+,');
     await Promise.all([page.locator('[data-setting="wordWrap"]').click(), runCommand(tab, 'toggle dark light theme', 'theme.toggle')]);
     await expect.poll(() => JSON.parse(fs.readFileSync(path.join(el.userData, 'settings.json'), 'utf8'))).toMatchObject({ wordWrap: false, theme: 'light' });
     // Each side applies the other's change live (no restart, no reload).

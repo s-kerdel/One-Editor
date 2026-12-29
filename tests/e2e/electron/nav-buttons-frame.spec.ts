@@ -74,7 +74,7 @@ for (const style of ['shelf', 'classic'] as const) {
     expect(await region(page, '.se-topline')).toBe('drag');
     // Every point agrees with what is shown — sidebar shown (its sash overlaps the card's edge) and hidden.
     for (const sidebar of [true, false]) {
-      if (!sidebar) await page.keyboard.press('Control+Shift+b');
+      if (!sidebar) await page.keyboard.press('ControlOrMeta+Shift+b');
       await expect(page.locator('.se-sidebar')).toHaveCount(sidebar ? 1 : 0);
       const r = await appRegionReport(page);
       expect(r.regions.drag, `sidebar ${sidebar}`).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ for (const style of ['shelf', 'classic'] as const) {
     }
     expect(await strip(page)).toEqual(style === 'shelf' ? ['se-shelf-reveal', 'se-tabbar'] : ['se-tabbar']);
     if (style === 'shelf') expect(Math.abs((await box(page, '.se-shelf-reveal')).right - (await box(page, '.se-tabbar')).x)).toBeLessThan(0.5);
-    await page.keyboard.press('Control+Shift+b');
+    await page.keyboard.press('ControlOrMeta+Shift+b');
 
     // Real pointer input: presses on the buttons reach the page and step; the strip's empty end drags.
     const x = display ? await connectXTest(display).catch(() => null) : null;

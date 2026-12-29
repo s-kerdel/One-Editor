@@ -106,7 +106,7 @@ test('properties widget: YAML frontmatter as editable rows; edits write valid YA
   await cursorTo(page, { after: 'Body' });
   await expect(page.locator('.se-props')).toBeVisible();
   // Undo reverts the last property edit (the removal of `aliases`).
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => content(page)).toContain('due: 2026-12-24\naliases:\n  - First\n# a comment');
 });
 

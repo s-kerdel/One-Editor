@@ -3,11 +3,12 @@
 import fsp from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect, path } from './fixture';
+import { BASH_RC } from '../platform';
 
 async function launch(el: Parameters<Parameters<typeof test>[2]>[0]['el']) {
   const home = path.join(el.tmp, 'home');
   await fsp.mkdir(home, { recursive: true });
-  await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+  await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
   const r = await el.launch([el.ws], { env: { SHELL: '/bin/bash', HOME: home } });
   r.page.on('pageerror', (e) => console.log('[pageerror]', e.message, e.stack?.split('\n').slice(0, 4).join(' | ')));
   r.page.on('console', (m) => m.type() === 'error' && console.log('[console.error]', m.text()));

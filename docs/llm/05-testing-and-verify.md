@@ -107,6 +107,14 @@ npm run test:e2e:file -- tests/e2e/electron/<file>.spec.ts
 - This is the heaviest command you may run. **One file at a time.**
 - Long form (stages on every run): `npx playwright test -c playwright.electron.config.ts tests/e2e/electron/<file>.spec.ts`
 
+### On a Mac
+
+- **There is no Xvfb: every desktop test opens real windows on the user's screen.** One suite at a time, never next to another heavy job. The configs already use fewer workers there (desktop 2, browser 4, unit half the cores): do not raise them.
+- Chords in a spec: `ControlOrMeta+s`, never `Control+s` (except Ctrl+backtick, Ctrl+Tab, `Mod-F7`, keys for a shell). Labels, back / forward, redo, bin name, bash rc file: `tests/e2e/platform.ts`.
+- The desktop fixture sends deletes to `el.trash`, not to the user's Trash, and ends an app that does not close by itself.
+- Closing the last window does not end the app: wait for the page's `close`, not the app's.
+- Skipped there: names that differ only in case (`FOLDS_CASE`), colours of the window controls, WebGL, the stand-in `git` script, `packaged.spec.ts`, everything that needs X input.
+
 ### Build - only when asked to hand over a build
 
 ```bash

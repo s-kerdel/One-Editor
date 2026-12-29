@@ -53,7 +53,8 @@ test('add from the tree (one row, a selection), a tab, the palette; open a file;
 
   // The palette.
   await row(page, 'notes/windows-crlf.md').click();
-  await page.keyboard.press('Control+Shift+P');
+  await expect(page.locator('.se-tab.active')).toHaveAttribute('data-path', 'notes/windows-crlf.md'); // the palette lists what fits the file open now
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('bookmark current file');
   await expect(page.locator('.se-pal-item.selected')).toContainText('Bookmarks: Bookmark current file');
   await page.keyboard.press('Enter');

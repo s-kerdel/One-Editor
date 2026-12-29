@@ -1,4 +1,5 @@
 // Launch helper for the real Electron app: fresh workspace copy + private userData per test.
+import type { ChildProcess } from 'node:child_process';
 import { _electron, test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -21,6 +22,8 @@ export interface ElectronFixture {
   tmp: string;
   ws: string; // workspace copy
   userData: string;
+  /** macOS only: where deletes go (there is no per-test Trash like XDG_DATA_HOME). */
+  trash: string;
   launch(args?: string[], opts?: { env?: Record<string, string>; appDir?: string; executablePath?: string }): Promise<Launched>;
 }
 
@@ -33,11 +36,13 @@ export const test = base.extend<{ el: ElectronFixture }>({
     const ws = path.join(tmp, 'workspace');
     await fsp.cp(FIXTURE, ws, { recursive: true });
     const userData = path.join(tmp, 'userData');
-    const apps: ElectronApplication[] = [];
+    const trash = path.join(tmp, 'trash');
+    const apps: Array<{ app: ElectronApplication; proc: ChildProcess }> = [];
     await use({
       tmp,
       ws,
       userData,
+      trash,
       async launch(args = [ws], opts = {}) {
         const stdout: string[] = [];
         const t0 = Date.now();
@@ -45,10 +50,10 @@ export const test = base.extend<{ el: ElectronFixture }>({
         const app = await _electron.launch({
           executablePath: opts.executablePath,
           args: opts.executablePath ? ['--disable-gpu', ...args] : ['--disable-gpu', appDir, ...args],
-          env: { ...process.env, DISPLAY: process.env.DISPLAY || ':99', SEC_EDIT_TEST: '1', SEC_EDIT_USER_DATA: userData, ...opts.env } as Record<string, string>,
+          env: { ...process.env, DISPLAY: process.env.DISPLAY || ':99', SEC_EDIT_TEST: '1', SEC_EDIT_USER_DATA: userData, ...(process.platform === 'darwin' ? { SEC_EDIT_TRASH_DIR: trash } : {}), ...opts.env } as Record<string, string>,
           timeout: 30000,
         });
-        apps.push(app);
+        apps.push({ app, proc: app.process() });
         app.process().stdout?.on('data', (d) => stdout.push(String(d)));
         if (process.env.E2E_CONSOLE) {
           // Debug aid, off by default: main process output + every window's console in the test output.
@@ -78,7 +83,13 @@ export const test = base.extend<{ el: ElectronFixture }>({
         return { app, page, stdout, readyMs, timings };
       },
     });
-    for (const a of apps) await a.close().catch(() => {});
+    // close() waits for the app: one that stays (a "Save changes?" nobody answers) is ended, never left running.
+    for (const { app, proc } of apps) {
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([app.close().catch(() => {}), new Promise((r) => (timer = setTimeout(r, 10_000)))]);
+      clearTimeout(timer);
+      if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+    }
     await fsp.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
   },
 });

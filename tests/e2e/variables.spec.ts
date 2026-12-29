@@ -230,12 +230,12 @@ test.describe('variables', () => {
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('curl https://api.lab/health');
     await expect.poll(() => ws.read('project-a/variables.md')).toContain('  port: 8080\n  api_url: https://api.lab\n');
     // Show placeholders (palette command) → raw text, toggle back → chips.
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await page.keyboard.type('Show values / Show placeholders');
     await page.keyboard.press('Enter');
     await expect(page.locator('.cm-content .se-var')).toHaveCount(0);
     await expect(page.locator('.cm-content')).toContainText('{{domain}}');
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await page.keyboard.type('Show values / Show placeholders');
     await page.keyboard.press('Enter');
     await expect(chip(page, 'domain')).toHaveText('corp.local');
@@ -330,7 +330,7 @@ test.describe('variables', () => {
     });
     expect(html).toBe('pw ••••');
     await page.evaluate(() => (window as any).__secEdit.saveFile());
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await page.keyboard.type('Copy as HTML');
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('••••');
@@ -374,7 +374,7 @@ test.describe('variables', () => {
     await openWithChips(page, 'project-a/runbook.md');
     await openNote(page, 'project-a/new.md');
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' {{dom');
     const opt = page.locator('.cm-tooltip-autocomplete li', { hasText: 'domain' });
     await expect(opt).toBeVisible();

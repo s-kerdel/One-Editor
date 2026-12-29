@@ -4,7 +4,7 @@ import { test, expect } from './harness';
 test('palette offers Export note to PDF, not the old print command', async ({ page, ws }) => {
   await ws.open(page);
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   await page.keyboard.type('print');

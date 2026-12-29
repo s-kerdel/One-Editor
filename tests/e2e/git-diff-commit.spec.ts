@@ -72,7 +72,7 @@ test.describe('Diff with last commit: the commit boxes', () => {
     await gitReady(page);
     await page.evaluate(() => (window as any).__secEdit.openFile('big.txt'));
     await expect(page.locator('.cm-content')).toContainText('LINE 3');
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.keyboard.type('Diff with last commit');
     await page.keyboard.press('Enter');
     const diff = page.locator('.se-git-diff');
@@ -108,7 +108,7 @@ test.describe('Diff with last commit: the commit boxes', () => {
     await expect(diff.locator('.se-git-diff-sub')).toContainText('blocks to pick appear once saved');
     await expect(diff.locator('.se-git-hunkbar')).toHaveCount(0);
 
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => disk(ws.root)).toContain('zero\n');
     const bars = diff.locator('.se-git-hunkbar');
     await expect(bars).toHaveCount(1);

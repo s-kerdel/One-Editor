@@ -9,14 +9,14 @@ test('browser build: no web server commands, no Browser mode settings, its chunk
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/Popups-[\w-]+\.js$/.test(e.name)))).toBe(true);
   await page.waitForTimeout(300);
 
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   await input.fill('>web server');
   await expect(page.locator('.se-pal-item[data-command-id^="webServer."]')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(page.locator('[data-testid="settings"]')).toBeVisible();
   await expect(page.locator('[data-nav="webserver"]')).toHaveCount(0);
   await page.locator('[data-testid="settings-search"]').fill('web server');

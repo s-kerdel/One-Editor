@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 import { openNote } from './editor-helpers';
+import { BACK } from './platform';
 
 const FILES: Record<string, string> = {
   'gd/composer.json': JSON.stringify({ autoload: { 'psr-4': { 'App\\': 'app/' } } }),
@@ -81,9 +82,9 @@ async function pointAt(page: Page, needle: string, n = 0) {
 async function ctrlClick(page: Page, needle: string, n = 0) {
   const p = await pointAt(page, needle, n);
   await page.mouse.move(p.x, p.y);
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.click(p.x, p.y);
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
 }
 
 async function cursorIn(page: Page, needle: string, n = 0) {
@@ -106,7 +107,7 @@ test('PHP: Ctrl+click through `use` → the class; into vendor/ via PSR-4; Alt+�
   await ctrlClick(page, 'User()');
   await expect.poll(() => state(page)).toBe('gd/app/Models/User.php:3');
   await page.waitForTimeout(450); // longer than the nav coalescing window
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => state(page)).toBe('gd/app/Http/Controller.php:10');
 
   // vendor/ is excluded from the tree and never indexed: PSR-4 from autoload_psr4.php finds it.
@@ -173,7 +174,7 @@ test('several definitions → a picker (keyboard); a short same-file jump still 
   await page.keyboard.press('F12');
   await expect.poll(() => state(page)).toBe('gd/app/Http/Controller.php:16');
   await page.waitForTimeout(450);
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => state(page)).toBe('gd/app/Http/Controller.php:13');
 });
 
@@ -192,7 +193,7 @@ test('Shift+F12 opens Find in files: whole word, exact case, the language family
 test('Ctrl+T lists code symbols with kind and path', async ({ page, ws }) => {
   await boot(page, ws);
   await openNote(page, 'gd/notes/target.md', 'Target');
-  await page.keyboard.press('Control+t');
+  await page.keyboard.press('ControlOrMeta+t');
   await page.keyboard.type('formatMon');
   const item = page.locator('.se-pal-item', { hasText: 'formatMoney' });
   await expect(item).toHaveCount(1);
@@ -207,10 +208,10 @@ test('while Ctrl is held the name under the pointer is underlined (no lookup)', 
   await openNote(page, 'gd/web/main.ts', 'console.log');
   const p = await pointAt(page, 'formatMoney(1)');
   await page.mouse.move(p.x, p.y);
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(p.x + 2, p.y);
   await expect(page.locator('.cm-content .se-def-link')).toHaveText('formatMoney');
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect(page.locator('.cm-content .se-def-link')).toHaveCount(0);
 });
 
@@ -219,7 +220,7 @@ test('Markdown: Ctrl+click on a link still follows the link', async ({ page, ws 
   await openNote(page, 'gd/notes/links.md', 'See');
   const link = page.locator('.cm-content .se-mdlink', { hasText: 'the target' });
   await expect(link).toHaveCount(1);
-  await link.click({ modifiers: ['Control'] });
+  await link.click({ modifiers: ['ControlOrMeta'] });
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.activePath.value)).toBe('gd/notes/target.md');
   await expect(page.locator('.se-toast', { hasText: 'definition' })).toHaveCount(0);
 });

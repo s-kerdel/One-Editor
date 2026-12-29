@@ -121,7 +121,7 @@ test(`big workspace (${NOTES} notes + ${CODE} code files): launch, tree, quick o
   );
 
   // ---- quick open: per-keystroke latency (input event → next frame) over 12k files ----
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   const target = noteName(Math.min(7261, NOTES - 1));
@@ -209,7 +209,7 @@ test('typing in a 20 KB note stays smooth with search, outline and backlinks liv
       await expect(page.locator('.se-search-summary')).toContainText('result');
     }
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ControlOrMeta+Home');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');

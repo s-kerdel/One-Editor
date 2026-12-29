@@ -68,9 +68,10 @@ async function writeReport(ws: string) {
 }
 
 async function runCommand(page: Page, title: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type(title);
+  await expect(page.locator('.se-pal-item.selected')).toContainText(title); // right after launch the commands are still loading
   await page.keyboard.press('Enter');
 }
 

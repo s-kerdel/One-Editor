@@ -2,6 +2,7 @@
 // (main → renderer) and "one press = one step" when both arrive.
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect } from './fixture';
+import { BACK } from '../platform';
 
 const FILES = ['README.md', 'notes/kubernetes.md', 'code/app.ts'];
 
@@ -54,7 +55,7 @@ test('mouse side buttons step back and forward, one step per press, without leav
   expect(page.url()).toBe(url);
   expect(await paths(page)).toEqual(FILES);
   // Alt+Left is the keyboard route.
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press(BACK);
   await expect.poll(() => active(page)).toBe(FILES[1]);
 });
 

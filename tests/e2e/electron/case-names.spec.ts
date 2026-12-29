@@ -3,6 +3,7 @@
 // trash is unavailable) must leave the other on disk, in the tree and in its tab.
 import type { Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
+import { FOLDS_CASE } from '../platform';
 
 const row = (page: Page, rel: string) => page.locator(`.se-tree-row[data-path="${rel}"]`);
 const tab = (page: Page, rel: string) => page.locator(`.se-tab[data-path="${rel}"]`);
@@ -33,6 +34,7 @@ async function deleteRow(page: Page, rel: string) {
 }
 
 test('Note.md + note.md and Docs/ + docs/: delete to trash, then permanently, keeps the twin', async ({ el }) => {
+  test.skip(FOLDS_CASE, 'needs a disk that tells Note.md from note.md');
   fs.mkdirSync(path.join(el.ws, 'cases'));
   const ls = () => fs.readdirSync(path.join(el.ws, 'cases')).sort();
   const xdg = path.join(el.tmp, 'xdg-data');

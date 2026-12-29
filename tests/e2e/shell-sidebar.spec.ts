@@ -46,7 +46,7 @@ async function reloadWithSkeleton(page: Page) {
 for (const style of ['shelf', 'classic'] as const) {
   test(`${style}: a hidden sidebar stays hidden after a refresh, and the skeleton matches`, async ({ page, ws }) => {
     await boot(page, ws, style);
-    await page.keyboard.press('Control+Shift+B');
+    await page.keyboard.press('ControlOrMeta+Shift+B');
     await expect(page.locator('.se-sidebar')).toHaveCount(0);
     await expect.poll(() => sessionVisible(ws)).toBe(false);
 
@@ -63,7 +63,7 @@ for (const style of ['shelf', 'classic'] as const) {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.se-root')!).backgroundColor)).toBe(skel.bg);
 
     // Shown again → also remembered.
-    await page.keyboard.press('Control+Shift+B');
+    await page.keyboard.press('ControlOrMeta+Shift+B');
     await expect(page.locator('.se-sidebar')).toBeVisible();
     await expect.poll(() => sessionVisible(ws)).toBe(true);
     const skel2 = await reloadWithSkeleton(page);
@@ -97,12 +97,12 @@ for (const style of ['shelf', 'classic'] as const) {
     }
     // 2. the palette command (same as Ctrl+Shift+B)
     await page.evaluate(() => (window as any).__secEdit.sidebarVisible.value);
-    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('ControlOrMeta+Shift+P');
     await page.keyboard.type('toggle sidebar');
     await page.keyboard.press('Enter');
     await reloadExpect(false);
     // 3. Ctrl+Shift+B (the status bar has no sidebar button any more)
-    await page.keyboard.press('Control+Shift+B');
+    await page.keyboard.press('ControlOrMeta+Shift+B');
     await reloadExpect(true);
     // 4. dragging the sash shut
     const sb = (await page.locator('.se-sidebar').boundingBox())!;
@@ -118,7 +118,7 @@ for (const style of ['shelf', 'classic'] as const) {
 test('shelf, sidebar hidden: the "show sidebar" button is a native cell of the tab strip', async ({ page, ws }) => {
   await boot(page, ws, 'shelf');
   await page.locator('.se-tab', { hasText: 'app.ts' }).click(); // first tab active: it sits right next to the button
-  await page.keyboard.press('Control+Shift+B');
+  await page.keyboard.press('ControlOrMeta+Shift+B');
   const btn = page.getByRole('button', { name: 'Show sidebar' });
   await expect(btn).toBeVisible();
   const g = await page.evaluate(() => {
@@ -190,7 +190,7 @@ test('double-clicking a tab name closes the file; a single click only activates'
   // Dirty doc with autosave: saved on the way out (same rules as the × button).
   await tab('Daily notes.md').locator('.se-tab-title').click();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\ndblclick-close-marker');
   await tab('Daily notes.md').locator('.se-tab-title').dblclick();
   await expect(tab('Daily notes.md')).toHaveCount(0);

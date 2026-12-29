@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type WsFixture } from './harness';
+import { keyLabel } from './platform';
 
 const SHOTS = path.resolve(process.cwd(), '.tmp/settings/shots');
 
@@ -14,7 +15,7 @@ async function openWithEditor(page: Page, ws: WsFixture) {
 }
 
 async function openSettings(page: Page) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg).toBeVisible();
   return dlg;
@@ -100,7 +101,7 @@ test('a changed setting really takes effect (daily notes folder)', async ({ page
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveCount(0);
   await expect(page.locator('.cm-content')).toBeFocused();
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   // The palette chunk is lazy: wait for its input before typing, and for the hit before Enter.
   const pal = page.getByRole('dialog', { name: 'Command palette' });
   await expect(pal.locator('input')).toBeFocused();
@@ -116,8 +117,8 @@ test('shortcut table lists "Format document"; search filters it; section nav jum
   const table = dlg.getByTestId('shortcuts');
   const fmt = table.locator('tr[data-command="format.document"]');
   await expect(fmt).toContainText('Format document');
-  await expect(fmt.locator('kbd')).toHaveText(['Alt+Shift+F']); // duplicate spellings of one chord collapse
-  await expect(table.locator('tr', { hasText: 'Move line down' }).locator('kbd')).toHaveText(['Alt+↓']);
+  await expect(fmt.locator('kbd')).toHaveText([keyLabel('Alt+Shift+F')]); // duplicate spellings of one chord collapse
+  await expect(table.locator('tr', { hasText: 'Move line down' }).locator('kbd')).toHaveText([keyLabel('Alt+↓')]);
 
   await dlg.locator('[data-nav="shortcuts"]').click();
   await expect(dlg.locator('[data-nav="shortcuts"]')).toHaveClass(/active/);

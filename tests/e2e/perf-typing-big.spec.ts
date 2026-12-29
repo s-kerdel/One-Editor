@@ -14,12 +14,12 @@ test('typing in a 1 MB note with search, overview and knowledge live: p95 key→
   await page.evaluate(() => ((window as any).__secEdit.sidebarPanel.value = 'search'));
   await page.getByLabel('Search query').fill('rollback');
   await expect(page.locator('.se-search-summary')).toContainText('result');
-  await page.keyboard.press('Control+Alt+b'); // file overview
+  await page.keyboard.press('ControlOrMeta+Alt+b'); // file overview
   await page.evaluate(() => (window as any).__secEdit.openFile('notes/huge-1mb.md'));
   await page.waitForFunction(() => ((window as any).__secEdit.editor?.getContent('notes/huge-1mb.md')?.length ?? 0) > 900_000, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.press('Enter');
   await page.evaluate(() => {
     const w = window as any;

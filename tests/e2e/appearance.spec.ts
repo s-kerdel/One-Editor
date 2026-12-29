@@ -7,7 +7,7 @@ const cssVar = (page: Page, name: string, sel = 'html') => page.evaluate(([n, s]
 const saved = async (ws: WsFixture) => (await ws.server.service.getSettings()) as Record<string, unknown>;
 
 async function openSettings(page: Page) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg).toBeVisible();
   return dlg;
@@ -200,7 +200,7 @@ test('content width: tab-strip button cycles readable → wide → full, palette
   await expect(btn).toHaveAttribute('data-width', 'readable');
 
   // Palette: "View: Content width…" opens a picker with the current one checked.
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('content width');
   await page.keyboard.press('Enter');
   const picker = page.getByTestId('picker');

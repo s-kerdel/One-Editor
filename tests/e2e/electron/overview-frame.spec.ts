@@ -8,6 +8,7 @@ import os from 'node:os';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect, fs, path } from './fixture';
 import { connectXTest } from './xtest';
+import { isMac } from '../platform';
 
 const XVFB = path.join(os.homedir(), '.local/xvfb/start-xvfb.sh');
 const hasImport = (() => {
@@ -65,7 +66,8 @@ for (const style of ['shelf', 'classic'] as const) {
     const wco = await page.evaluate(() => (navigator as any).windowControlsOverlay.getTitlebarAreaRect().toJSON());
     const controlsX = wco.x + wco.width; // the OS controls start here
     const innerW = await page.evaluate(() => innerWidth);
-    expect(controlsX).toBeLessThan(innerW);
+    if (isMac) expect([wco.x > 0, controlsX]).toEqual([true, innerW]); // traffic lights: at the left, nothing here
+    else expect(controlsX).toBeLessThan(innerW);
 
     // The overview's top band is the title bar now: it drags, its sash and our buttons don't.
     expect(await region(page, '.se-overview .se-ov-head')).toBe('drag');
@@ -88,7 +90,7 @@ for (const style of ['shelf', 'classic'] as const) {
 
     // Controls painted in the colour under them…
     const under = hex(await painted(page, '.se-overview .se-ov-head'));
-    await expect.poll(async () => (await mainOverlay(app))?.color).toBe(under);
+    if (!isMac) await expect.poll(async () => (await mainOverlay(app))?.color).toBe(under); // macOS colours its own
     if (style === 'shelf') expect(under).toBe(hex(await painted(page, '.se-root')));
     // …and really on screen: the band left of the controls and the controls' own background match.
     if (display) {
@@ -119,9 +121,10 @@ for (const style of ['shelf', 'classic'] as const) {
     }
 
     // Closed again: the controls go back over the tab strip, in its colour.
-    await page.keyboard.press('Control+Alt+b');
+    await page.keyboard.press('ControlOrMeta+Alt+b');
     await expect(page.locator('.se-overview')).toHaveCount(0);
     const strip = hex(await page.locator('.se-tabbar').evaluate((e) => getComputedStyle(e).backgroundColor));
+    if (isMac) return; // the traffic lights never moved
     await expect.poll(async () => (await mainOverlay(app))?.color).toBe(strip);
     expect(parseFloat(await page.locator('.se-tabbar').evaluate((e) => getComputedStyle(e).paddingRight))).toBeGreaterThan(40);
   });

@@ -8,6 +8,7 @@ import fsp from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect, path } from './fixture';
 import { trustRepo } from '../git-helpers';
+import { BASH_RC, isMac } from '../platform';
 
 const termText = (page: Page) => page.evaluate(() => (document.querySelector('.se-term-view .xterm-rows')?.textContent ?? '').replace(/ /g, ' '));
 const polls = (page: Page) => page.evaluate(() => (window as any).__secEditExplorerLive?.polls ?? 0);
@@ -16,7 +17,7 @@ const inEditor = (page: Page) => page.evaluate(() => !!document.activeElement?.c
 /** The palette command toggles the dock; returns it. */
 async function openExplorer(page: Page) {
   await page.waitForFunction(() => !!(window as any).__secEditSearch, null, { timeout: 20000 }); // the command's chunk loads on idle
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('Process explorer');
   await page.keyboard.press('Enter');
   const dock = page.getByTestId('process-dock');
@@ -29,7 +30,7 @@ test('docked: typing into the editor works while it refreshes, focus stays there
   const { page } = await el.launch([el.ws]);
   await page.evaluate(() => (window as any).__secEdit.openFile('notes/Daily notes.md'));
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   const dock = await openExplorer(page);
   await expect(dock.locator('tr[data-row="main"]')).toContainText('Main process');
   expect(await inEditor(page), 'opening keeps focus in the editor').toBe(true);
@@ -59,7 +60,7 @@ test('a terminal and its foreground command appear; Stop ends the command, not t
   test.setTimeout(90_000);
   const home = path.join(el.tmp, 'home');
   await fsp.mkdir(home, { recursive: true });
-  await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+  await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
   const { page } = await el.launch([el.ws], { env: { SHELL: '/bin/bash', HOME: home } });
   await page.keyboard.press('Control+Backquote');
   await expect.poll(() => termText(page), { timeout: 15000 }).toContain('term$');
@@ -82,6 +83,7 @@ test('a terminal and its foreground command appear; Stop ends the command, not t
 });
 
 test('a slow git command shows as a stoppable row', async ({ el }) => {
+  test.skip(isMac, 'macOS lists the stand-in git script as /bin/sh, not as git');
   test.setTimeout(90_000);
   const realGit = execFileSync('sh', ['-c', 'command -v git']).toString().trim();
   execFileSync(realGit, ['init', '-q'], { cwd: el.ws });
@@ -109,7 +111,7 @@ for (const theme of ['dark', 'light'] as const) {
     fs.mkdirSync(SHOTS, { recursive: true });
     const home = path.join(el.tmp, 'home');
     await fsp.mkdir(home, { recursive: true });
-    await fsp.writeFile(path.join(home, '.bashrc'), 'PS1="term$ "\n');
+    await fsp.writeFile(path.join(home, BASH_RC), 'PS1="term$ "\n');
     const { page } = await el.launch([el.ws], { env: { SHELL: '/bin/bash', HOME: home } });
     await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme); // the CSS follows the attribute
     await page.evaluate(() => (window as any).__secEdit.openFile('notes/Daily notes.md'));

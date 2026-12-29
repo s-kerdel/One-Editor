@@ -39,7 +39,7 @@ test('shelf is the default: workspace card, jump pill, panel pills, footer, edit
 
 test('switch to classic in Settings: activity bar, dense tree, persisted across reloads', async ({ page, ws }) => {
   await ws.open(page);
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg).toBeVisible();
   await dlg.locator('[data-setting="sidebarStyle"] [data-value="classic"]').click();
@@ -69,7 +69,7 @@ test('switch to classic in Settings: activity bar, dense tree, persisted across 
   await expect(page.locator('.se-activity')).toBeVisible();
 
   // And back via the command palette.
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('sidebar style');
   await expect(page.getByRole('dialog').getByText(/Switch sidebar style/)).toBeVisible();
   await page.keyboard.press('Enter');

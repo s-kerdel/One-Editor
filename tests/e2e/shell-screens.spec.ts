@@ -42,7 +42,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.screenshot({ path: `${SHOTS}/menu-${theme}.png` });
     await page.keyboard.press('Escape');
     await page.mouse.click(5, 5);
-    await page.keyboard.press('Control+,');
+    await page.keyboard.press('ControlOrMeta+,');
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${SHOTS}/settings-${theme}.png` });

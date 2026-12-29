@@ -72,7 +72,7 @@ test('this note: ticked values become placeholders in one undo step; unticked st
 
   // One Ctrl+Z: the whole note is back.
   await cursorTo(page, 'end');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => content(page)).toBe(NOTE);
 });
 

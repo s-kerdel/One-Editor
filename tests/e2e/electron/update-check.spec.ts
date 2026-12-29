@@ -95,7 +95,7 @@ const electronVersion = (app: ElectronApplication) => app.evaluate(() => process
 const shield = (page: Page) => page.locator('[data-testid="updates-shield"]');
 
 async function openSettings(page: Page) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await page.locator('[data-nav="updates"]').click();
   await expect(page.locator('[data-testid="updates-settings"]')).toBeVisible();
 }

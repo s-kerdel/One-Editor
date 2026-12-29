@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     environment: 'node', // DOM tests opt in with: // @vitest-environment happy-dom
     testTimeout: 20000,
+    ...(process.platform === 'darwin' ? { maxWorkers: '50%' } : {}), // a Mac here is someone's laptop, in use
     // Temp repos/workspaces live under .tmp/ inside this git repo: stop git discovery there.
     env: { GIT_CEILING_DIRECTORIES: fileURLToPath(new URL('./.tmp', import.meta.url)), TMPDIR: TMP },
     // Timing tests (perf.test.ts, *-perf.test.ts) run after the rest, one file at a time: the

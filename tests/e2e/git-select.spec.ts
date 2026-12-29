@@ -36,7 +36,7 @@ test.describe('choose what to commit', () => {
     await expect(scm.locator('.se-scm-commit-btn')).toHaveText('Commit 2 files');
 
     await scm.getByLabel('Commit message').fill('Two of three');
-    await scm.getByLabel('Commit message').press('Control+Enter');
+    await scm.getByLabel('Commit message').press('ControlOrMeta+Enter');
     await expect.poll(() => git(ws.root, 'log', '-1', '--format=%s').trim()).toBe('Two of three');
     expect(git(ws.root, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort()).toEqual(['README.md', 'new.md']);
     expect(git(ws.root, 'status', '--porcelain').trim()).toBe('M notes/kubernetes.md');

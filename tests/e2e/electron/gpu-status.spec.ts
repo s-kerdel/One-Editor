@@ -5,7 +5,7 @@ import { test, expect } from './fixture';
 
 test('Developer: Show GPU status reports Chromium’s compositing mode and the switches', async ({ el }) => {
   const { page } = await el.launch();
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('Show GPU status');
   await expect(page.getByRole('dialog').getByText('Developer: Show GPU status').first()).toBeVisible();
   await page.keyboard.press('Enter');

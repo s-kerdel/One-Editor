@@ -72,7 +72,7 @@ test('paste scope: 3 lines become 3 targets in variables.md (comments kept); a r
   await expect(pill).toHaveText(/web01/);
 
   // Ctrl+Shift+E: the picker, with the targets and the way to add more.
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await expect(pickerItem(page, 'dc01')).toBeVisible();
   // The whole label shows (a long detail used to squeeze it down to "Pas…").
   const add = pickerItem(page, 'Add targets from a list…');
@@ -98,7 +98,7 @@ test('a folder without a variables file: Ctrl+Shift+E opens the picker; Paste sc
   expect(fs.existsSync(path.join(ws.root, 'variables.md'))).toBe(false);
 
   // The key works before the variables chunk is in (startup stub), and brings the pill with it.
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await expect(pickerItem(page, 'No target')).toBeVisible();
   await expect(page.getByTestId('vars-target')).toHaveText(/no target/);
   await pickerItem(page, 'Add targets from a list…').click();
@@ -143,7 +143,7 @@ test('oversight: use counts, stale, and a MISSING row that opens the chip editor
   await page.evaluate(() => (window as any).__secEdit.openFile('ops/b.md'));
   await expect(page.locator('.cm-content')).toContainText('dig');
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('host {{old_host}}');
   await expect(v('old_host').locator('.se-tg-count')).toHaveText('used in 1 note');
 
@@ -195,7 +195,7 @@ test('Enter in "Make variable…", "Add as target…" and the scope dialog close
   await expect.poll(() => content(page)).toBe('login {{user}} at {{web01.ip}}\n');
 
   // Status-bar pill → picker → the scope dialog, all by keyboard.
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await expect(page.getByTestId('picker')).toBeVisible();
   await page.keyboard.type('add targets');
   await page.keyboard.press('Enter');
@@ -224,7 +224,7 @@ test('Ctrl+Shift+E and typing at once: the letters go into the picker filter, ne
 
   // The first picker of the session mounts late (lazy host). No wait between the key and the typing:
   // the typed keys are held and replayed into the filter.
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await page.keyboard.type('dc0');
   await expect(page.getByTestId('picker').locator('input')).toHaveValue('dc0');
   expect(await content(page)).toBe(NOTE);

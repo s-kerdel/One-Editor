@@ -81,7 +81,7 @@ test('1,500 notes: boot < 1 s, quick open and search respond < 300 ms', async ({
   expect(await page.evaluate(() => (window as any).__secEditSearch.indexed.value)).toBeGreaterThanOrEqual(N);
 
   // Quick open by file name.
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await armTimer(page, '.se-pal-item', 'note-1234.md');
   await page.keyboard.type('note1234');
@@ -91,7 +91,7 @@ test('1,500 notes: boot < 1 s, quick open and search respond < 300 ms', async ({
   await expect.poll(() => active(page)).toBe(relOf(1234));
 
   // Full-text search for a command that exists in exactly one of the 1,500 notes.
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   const input = page.getByLabel('Search query');
   await expect(input).toBeFocused();
   const cmd = 'kubectl scale deployment/svc-0777 --replicas=3 --namespace=team-3';

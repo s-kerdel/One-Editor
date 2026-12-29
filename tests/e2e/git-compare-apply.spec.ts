@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 import { gitReady, initRepo, isolateGit } from './git-helpers';
+import { REDO } from './platform';
 
 isolateGit();
 
@@ -77,12 +78,12 @@ test.describe('compare: apply a block to the other side', () => {
     expect(await ws.read('right.txt')).toBe(RIGHT);
 
     // Ctrl+Z: the side that just changed (right), then the left one after a click into it.
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect(right.locator('.cm-content')).toContainText('THETA');
     expect(await content(page, 'right.txt')).toBe(RIGHT);
     await expect(dirtyTab(page, 'right.txt')).toHaveCount(0);
     await left.locator('.cm-line', { hasText: 'alpha' }).click();
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     expect(await content(page, 'left.txt')).toBe(LEFT);
     await expect(dirtyTab(page, 'left.txt')).toHaveCount(0);
     await expect(diff.getByTestId('git-diff-stats')).toHaveText('+3 −2');
@@ -96,7 +97,7 @@ test.describe('compare: apply a block to the other side', () => {
     await right.locator('.cm-line', { hasText: 'gamma' }).click();
     await page.keyboard.press('End');
     await page.keyboard.type('!');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('left.txt')).toBe(LEFT.replace('beta', 'BETA'));
     await expect.poll(() => ws.read('right.txt')).toBe(RIGHT.replace('gamma', 'gamma!'));
     await expect(page.locator('.se-tab.dirty')).toHaveCount(0);
@@ -122,14 +123,14 @@ test.describe('compare: apply a block to the other side', () => {
     await expect(dirtyTab(page, 'right.txt')).toHaveCount(1);
     await expect(diff.getByTestId('git-diff-stats')).toHaveText('+0 −0');
 
-    await page.keyboard.press('Control+z'); // newest first: the right file
+    await page.keyboard.press('ControlOrMeta+z'); // newest first: the right file
     await expect.poll(() => content(page, 'right.txt')).toBe(RIGHT);
     expect(await content(page, 'left.txt')).toBe(LEFT.replace('beta', 'BETA'));
-    await page.keyboard.press('Control+z'); // then the left file
+    await page.keyboard.press('ControlOrMeta+z'); // then the left file
     await expect.poll(() => content(page, 'left.txt')).toBe(LEFT);
     await expect(page.locator('.se-tab.dirty')).toHaveCount(0);
     await expect(diff.getByTestId('git-diff-stats')).toHaveText('+3 −2');
-    await page.keyboard.press('Control+y');
+    await page.keyboard.press(REDO);
     await expect.poll(() => content(page, 'left.txt')).toBe(LEFT.replace('beta', 'BETA'));
 
     // Switching the layout keeps the edits and the controls.
@@ -207,7 +208,7 @@ test.describe('compare: apply a block to the other side', () => {
     await to(diff, 'a').first().click(); // THETA + iota from a CRLF clipboard: LF in the document
     await expect.poll(() => content(page, 'left.txt')).toBe(RIGHT);
     await expect(diff.locator('.cm-mergeView .cm-editor').nth(1).locator('.cm-content')).toContainText('THETA');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => content(page, 'left.txt')).toBe(LEFT.replace('beta', 'BETA'));
     // Unified: the same single direction.
     await diff.getByRole('radio', { name: 'Unified' }).click();
@@ -215,7 +216,7 @@ test.describe('compare: apply a block to the other side', () => {
     await expect(to(diff, 'b')).toHaveCount(0);
     await to(diff, 'a').first().click();
     await expect.poll(() => content(page, 'left.txt')).toBe(RIGHT);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => content(page, 'left.txt')).toBe(LEFT.replace('beta', 'BETA'));
     await page.keyboard.press('Escape');
     await expect(diff).toHaveCount(0);

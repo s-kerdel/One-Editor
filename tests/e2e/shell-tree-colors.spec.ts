@@ -12,7 +12,7 @@ const saved = async (ws: WsFixture) => (await ws.server.service.getSettings()) a
 const folderColours = (page: Page) => page.$$eval('.se-tree-row.dir .se-ficon-folder', (els) => els.map((e) => getComputedStyle(e).color));
 
 async function runFromPalette(page: Page, query: string) {
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await expect(page.locator('.se-palette-input')).toBeFocused();
   await page.keyboard.type(query);
   await expect(page.locator('.se-palette-list [aria-selected="true"]')).toContainText(query, { ignoreCase: true });
@@ -20,7 +20,7 @@ async function runFromPalette(page: Page, query: string) {
 }
 
 async function setting(page: Page, key: string, value?: string) {
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await dlg.locator(value === undefined ? `[data-setting="${key}"]` : `[data-setting="${key}"] [data-value="${value}"]`).click();
   await page.keyboard.press('Escape');
@@ -56,7 +56,7 @@ for (const style of ['shelf', 'classic'] as const) {
     await expect.poll(async () => (await saved(ws))['git.treeColors']).toBe(false);
     // Git is unaffected: branch item + dirty dot, Source control lists both changes.
     await expect(page.getByTestId('git-branch').locator('.se-git-branch-dirty')).toBeVisible();
-    await page.keyboard.press('Control+Shift+g');
+    await page.keyboard.press('ControlOrMeta+Shift+g');
     await expect(page.getByTestId('scm').locator('[data-group="changes"] .se-scm-row')).toHaveCount(2);
     await page.evaluate(() => ((window as any).__secEdit.sidebarPanel.value = 'files'));
     await expect(page.locator('.se-tree-row[data-path="notes/brand new.md"]')).toBeVisible();
@@ -78,7 +78,7 @@ test('folder colours: per top-level folder by default; one colour = classic grey
   const greyDark = 'rgb(143, 150, 163)'; // --ft-folder, dark
   const greyLight = 'rgb(125, 133, 144)'; // --ft-folder, light
 
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await expect(dlg.locator('#set-tree-folderColor [data-value=""]')).toBeDisabled(); // needs "One colour"
   await dlg.locator('[data-setting="tree.folderColors"] [data-value="one"]').click();
@@ -121,7 +121,7 @@ test('folder colours: per top-level folder by default; one colour = classic grey
   await expect.poll(() => folderColours(page)).toEqual(hued.map(() => 'rgb(234, 179, 8)'));
 
   // Reset → classic grey; per folder again → the hues.
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await dlg.locator('[data-reset="tree.folderColor"]').click();
   await expect.poll(() => folderColours(page)).toEqual(hued.map(() => greyDark));
   await dlg.locator('[data-setting="tree.folderColors"] [data-value="hue"]').click();
@@ -134,11 +134,11 @@ test('folder colours: per top-level folder by default; one colour = classic grey
 test('combined: zen (tree peek) + git colours off + one folder colour = a calm tree; each stays independent', async ({ page, ws }) => {
   await repoWithChanges(page, ws);
   await page.evaluate(() => (window as any).__secEdit.openFile('README.md'));
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   const dlg = page.getByTestId('settings');
   await dlg.locator('[data-setting="tree.folderColors"] [data-value="one"]').click();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   const peekTree = async () => {
     await page.locator('.se-zen-strip [data-panel="files"]').click();
     await expect(page.locator('.se-root.se-zen .se-sidebar.se-zen-peek[data-panel="files"] .se-tree-row').first()).toBeVisible();
@@ -156,10 +156,10 @@ test('combined: zen (tree peek) + git colours off + one folder colour = a calm t
   }).toPass();
   expect(new Set(await folderColours(page)).size).toBe(1);
   // Leaving zen keeps the colour choice; zen again keeps it too.
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await expect(page.locator('.se-root:not(.se-zen) .se-tabbar')).toBeVisible();
   await expect(page.locator(MARKS)).toHaveCount(0);
-  await page.keyboard.press('Control+Alt+z');
+  await page.keyboard.press('ControlOrMeta+Alt+z');
   await peekTree();
   await expect(page.locator(MARKS)).toHaveCount(0);
   await runFromPalette(page, 'toggle git colours in file tree');

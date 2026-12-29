@@ -88,7 +88,7 @@ test.describe('merge conflicts', () => {
     expect((await cursor(page)).selected).toBe('line 25 ours\nline 25 theirs');
     await page.keyboard.type('line 25 merged');
 
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => ws.read('merge.txt')).toBe(LINES.map((l, i) => (i === 2 ? `${l} ours` : i === 13 ? `${l} theirs` : i === 24 ? `${l} merged` : l)).join('\n') + '\n');
   });
 
@@ -102,7 +102,7 @@ test.describe('merge conflicts', () => {
     await expect(bar).toHaveCount(0);
     expect(await content(page)).toBe(variant('theirs'));
 
-    await page.keyboard.press('Control+z'); // the editor kept focus
+    await page.keyboard.press('ControlOrMeta+z'); // the editor kept focus
     await expect(bar).toContainText('3 merge conflicts');
     await bar.getByRole('button', { name: 'Keep the current side of every conflict' }).click();
     expect(await content(page)).toBe(variant('ours'));

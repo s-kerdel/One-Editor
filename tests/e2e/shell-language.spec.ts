@@ -1,11 +1,9 @@
 // Status bar language mode: searchable picker, per-file override kept in the session.
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type WsFixture } from './harness';
+import { privateTrash } from './platform';
 
-process.env.SEC_EDIT_TRASH_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'sec-edit-e2e-trash-'));
+privateTrash();
 
 const row = (page: Page, name: string) => page.locator('.se-tree-row', { hasText: name }).first();
 const overrides = async (ws: WsFixture) => ((await ws.server.service.getSession()) as any)?.languageOverrides ?? {};
@@ -92,7 +90,7 @@ test('clicking the language opens a searchable, keyboard-driven picker anchored 
 test('override is per file, survives a reload, and is re-applied when the doc opens', async ({ page, ws }) => {
   await open(page, ws, 'code/app.ts');
   // Palette command instead of the status bar.
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   await page.keyboard.type('change language mode');
   await page.keyboard.press('Enter');
   const picker = page.getByTestId('picker');
@@ -116,7 +114,7 @@ test('override is per file, survives a reload, and is re-applied when the doc op
   await expect(lang).toHaveText('JSON');
   if (await hasEditorApi(page)) await expect.poll(() => editorLang(page, 'code/app.ts')).toBe('json');
   // Close and reopen the tab: still applied.
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await expect(page.locator('.se-tab', { hasText: 'app.ts' })).toHaveCount(0);
   await page.evaluate(() => (window as any).__secEdit.openFile('code/app.ts'));
   await expect(lang).toHaveText('JSON');

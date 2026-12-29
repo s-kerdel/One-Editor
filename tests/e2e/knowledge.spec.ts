@@ -14,7 +14,7 @@ async function boot(page: Page, ws: WsFixture) {
 const openFile = (page: Page, p: string) => page.evaluate((f) => (window as any).__secEdit.openFile(f), p);
 const panel = (page: Page, id: string) => page.locator(`.se-nav-btn[data-panel="${id}"]`);
 async function runFromPalette(page: Page, title: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   // The palette focuses its input after mounting — typing earlier would land in the editor.
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type(title);
@@ -84,7 +84,7 @@ test('outline lists headings live, follows the cursor and navigates', async ({ p
 
   // Live: typing a new heading shows up without saving.
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n\n## Fresh heading\n\n### Nested one\n');
   await expect(rows.locator('.se-kn-ol-text')).toHaveText(['Welcome', 'Commands', 'Fresh heading', 'Nested one']);
   await expect(rows.nth(3)).toHaveClass(/active/);
@@ -116,7 +116,7 @@ test('tags panel shows a hierarchical tree and lists notes for a tag', async ({ 
   await expect.poll(() => page.evaluate(() => (window as any).__secEdit.editor.getCursor().line)).toBe(15);
 
   // Live: a tag typed into the open note appears after the index catches up.
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(' #brand-new/child');
   await expect(p.locator('.se-kn-tag[data-tag="brand-new/child"]')).toBeVisible();
 });
@@ -207,7 +207,7 @@ test('graph view opens, draws nodes, filters, and opens a note on click', async 
   await boot(page, ws);
   await openFile(page, 'notes/Daily notes.md');
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+Alt+g');
+  await page.keyboard.press('ControlOrMeta+Alt+g');
   const canvas = page.locator('canvas.se-kn-g-canvas');
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-nodes', '5'); // all markdown fixtures
@@ -261,7 +261,7 @@ test('daily note and template commands', async ({ page, ws }) => {
   expect(await ws.read(`daily/${today}.md`)).toBe(`# ${today}\n\n`);
 
   await page.evaluate(() => (window as any).__secEdit.editor.focus());
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await runFromPalette(page, 'Insert template');
   const dlg = page.getByRole('dialog', { name: 'Insert template' });
   await expect(dlg.locator('.se-palette-item')).toHaveText([/Meeting/]);
@@ -283,7 +283,7 @@ test('light theme renders panels and graph', async ({ page, ws }) => {
   await panel(page, 'backlinks').click();
   await expect(page.locator('.se-kn-backlinks [data-section="unlinked"] .se-kn-mention')).toHaveCount(1);
   await shot(page, 'backlinks-light');
-  await page.keyboard.press('Control+Alt+g');
+  await page.keyboard.press('ControlOrMeta+Alt+g');
   await expect(page.locator('canvas.se-kn-g-canvas')).toBeVisible();
   await page.waitForTimeout(1800);
   await shot(page, 'graph-light');

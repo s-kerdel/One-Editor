@@ -56,7 +56,7 @@ test('Ctrl+F finds and highlights text; Enter goes to the next match', async ({ 
   await ws.open(page);
   await openSample(page);
   await page.locator('.se-pdf-scroll').focus();
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   // Type only once the box has focus: keys sent earlier land elsewhere (a search for just 'e' under load).
   await expect(page.locator('.se-pdf-find-input')).toBeFocused();
   await expect(page.locator('.se-pdf-find-input')).toBeFocused();
@@ -81,21 +81,21 @@ test('zoom: fit width by default, Ctrl+= / Ctrl+- / Ctrl+wheel / picker', async 
   expect(Math.abs(scroll - fit)).toBeLessThan(80); // fit width (minus the scrollbar / gutter)
   await expect(page.locator('.se-pdf-zoom')).toHaveValue('page-width');
   await page.locator('.se-pdf-scroll').focus();
-  await page.keyboard.press('Control+=');
+  await page.keyboard.press('ControlOrMeta+=');
   await expect.poll(width).toBeGreaterThan(fit + 5);
   const zoomed = await width();
-  await page.keyboard.press('Control+-');
-  await page.keyboard.press('Control+-');
+  await page.keyboard.press('ControlOrMeta+-');
+  await page.keyboard.press('ControlOrMeta+-');
   await expect.poll(width).toBeLessThan(zoomed - 5);
-  await page.keyboard.press('Control+0');
+  await page.keyboard.press('ControlOrMeta+0');
   await expect.poll(width).toBeCloseTo(fit, 0);
   await page.locator('.se-pdf-zoom').selectOption('1');
   await expect.poll(width).toBeCloseTo(612 * (96 / 72), -1); // 100 % = CSS size of a Letter page
   const before = await width();
   await page.locator('.se-pdf-scroll').hover();
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await page.mouse.wheel(0, -100);
-  await page.keyboard.up('Control');
+  await page.keyboard.up('ControlOrMeta');
   await expect.poll(width).toBeGreaterThan(before + 5);
   // The app UI itself did not zoom.
   expect(await page.evaluate(() => (window as any).__secEdit.settings.value.zoom ?? 1)).toBe(1);
@@ -163,7 +163,7 @@ test('session restore reopens the PDF tab; closing the tab destroys the document
   await expect(page.locator('.se-tab', { hasText: 'sample.pdf' })).toBeVisible();
   await expect(page.locator('.se-pdf-count')).toHaveText('/ 12', { timeout: 15000 });
   await page.locator('.se-pdf-scroll').focus();
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await expect(page.locator('.se-tab', { hasText: 'sample.pdf' })).toHaveCount(0);
   await expect(page.locator('.se-pdf')).toHaveCount(0);
   // …and opening it again starts a fresh viewer.

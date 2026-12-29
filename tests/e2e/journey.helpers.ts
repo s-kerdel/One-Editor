@@ -1,12 +1,12 @@
 // Shared helpers for the QA journey specs (cross-module, user-level flows).
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, type WsFixture } from './harness';
+import { privateTrash } from './platform';
 
 // Deletes go to a private "trash" instead of the real ~/.local/share/Trash.
-process.env.SEC_EDIT_TRASH_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'sec-edit-qa-trash-'));
+privateTrash();
 
 export const row = (page: Page, name: string) => page.locator('.se-tree-row', { hasText: name }).first();
 export const tab = (page: Page, name: string) => page.locator('.se-tab', { hasText: name });
@@ -65,7 +65,7 @@ export async function openViaTree(page: Page, rel: string) {
 }
 
 export async function openSearch(page: Page) {
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   const input = page.getByLabel('Search query');
   await expect(input).toBeFocused();
   return input;
@@ -73,7 +73,7 @@ export async function openSearch(page: Page) {
 
 /** Quick open (Ctrl+P) and type a query with the real keyboard. */
 export async function quickOpen(page: Page, query: string) {
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   await page.keyboard.type(query);
@@ -82,5 +82,5 @@ export async function quickOpen(page: Page, query: string) {
 
 export async function focusEditorEnd(page: Page) {
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
 }

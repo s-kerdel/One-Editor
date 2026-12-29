@@ -2,6 +2,7 @@
 // permissions, preload surface.
 import fsp from 'node:fs/promises';
 import { test, expect, path } from './fixture';
+import { FOLDS_CASE, isMac } from '../platform';
 
 test('renderer is isolated: no Node, minimal bridge, hardened webPreferences', async ({ el }) => {
   const { app, page } = await el.launch([el.ws]);
@@ -143,7 +144,7 @@ test('a "Save changes?" prompt is not cut short: the window waits for the answer
   await expect(dlg).toContainText('Save changes');
   await page.waitForTimeout(5500); // longer than the old 4 s "renderer hung" guard
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
-  const closed = app.waitForEvent('close');
+  const closed = (isMac ? page : app).waitForEvent('close'); // a Mac app outlives its last window
   await dlg.locator('.se-btn', { hasText: 'Save' }).last().click();
   await closed;
   expect(await fsp.readFile(path.join(el.ws, 'README.md'), 'utf8')).toContain('slow reader') // trailing space trimmed on save;
@@ -209,9 +210,12 @@ test('links out of the folder are not served, read or written — app://, RPC an
   expect(await fsp.readdir(outside)).toEqual(['secret.md']);
 });
 
+/** How the vault names a folder: one spelling where the disk folds case. */
+const vaultScope = (abs: string) => (FOLDS_CASE ? abs.toLowerCase() : abs).replace(/\\/g, '/');
+
 test('the vault only serves the open folder’s keys', async ({ el }) => {
   const { page } = await el.launch([el.ws]);
-  const scope = el.ws.replace(/\\/g, '/');
+  const scope = vaultScope(el.ws);
   const res = await page.evaluate(async (s) => {
     const v = (window as any).secEditBridge.vault;
     const mine = `${s}::prod/db_pass`;
@@ -251,7 +255,7 @@ test('a shared vault key saved by another folder needs the user’s native OK; t
   await allowed.app.close();
   const vaultFile = JSON.parse(await fsp.readFile(path.join(el.userData, 'vault.json'), 'utf8'));
   expect(Object.values(vaultFile.grants)).toEqual([['prod-db']]);
-  expect(vaultFile.owners['prod-db']).toBe(el.ws.replace(/\\/g, '/'));
+  expect(vaultFile.owners['prod-db']).toBe(vaultScope(el.ws));
   expect(await fsp.readFile(path.join(el.userData, 'settings.json'), 'utf8').catch(() => '')).not.toContain('prod-db');
   const later = await el.launch([other], { env: { SEC_EDIT_TEST_VAULT_CONFIRM: 'deny' } }); // not asked again
   expect(await get(later.page)).toMatchObject({ ok: true, result: 'hunter2' });

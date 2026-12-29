@@ -57,7 +57,7 @@ test('an MCP write reloads a clean tab; with unsaved edits the conflict banner s
     await expect(page.locator('.se-banner')).toHaveCount(0);
 
     await page.locator('.cm-content').click();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type('\nmy unsaved edit');
     await call('append_file', { path: 'README.md', content: 'AI addition' });
     await expect(page.locator('.se-banner')).toContainText('changed on disk');

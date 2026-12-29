@@ -13,6 +13,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { test, expect, fs, path } from './fixture';
+import { BASH_RC } from '../platform';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const out = path.resolve(root, process.env.SEC_EDIT_PACKAGED_DIR || 'release');
@@ -66,9 +67,9 @@ test('packaged Linux build launches, opens a folder, saves', async ({ el }) => {
   await expect(page.locator('.se-tree-row', { hasText: 'README.md' })).toBeVisible();
   await page.locator('.se-tree-row', { hasText: 'README.md' }).click();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\npackaged ok');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => fs.readFileSync(path.join(el.ws, 'README.md'), 'utf8')).toContain('packaged ok');
   // The editor chunk and workers load from inside app.asar via app://
   expect(await page.evaluate(() => !!(window as any).__secEdit.editor)).toBe(true);
@@ -79,7 +80,7 @@ test('packaged Linux build launches, opens a folder, saves', async ({ el }) => {
 test('packaged Linux build: the terminal loads node-pty from app.asar.unpacked', async ({ el }) => {
   const home = path.join(el.tmp, 'home');
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(path.join(home, '.bashrc'), 'PS1="pkg$ "\n');
+  fs.writeFileSync(path.join(home, BASH_RC), 'PS1="pkg$ "\n');
   const { page } = await launchPackaged([el.ws], { userData: el.userData, env: { SHELL: '/bin/bash', HOME: home } });
   await page.keyboard.press('Control+Backquote');
   const text = () => page.evaluate(() => (document.querySelector('.se-term-view .xterm-rows')?.textContent ?? '').replace(/\u00a0/g, ' '));

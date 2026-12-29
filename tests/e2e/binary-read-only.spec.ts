@@ -37,20 +37,20 @@ test('shown as text: read only, never dirty, closes without a prompt, Back to vi
 
   // Typing and every edit key do nothing; the cursor still moves.
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await expect(page.locator('.se-status-item[title="Line, column"]')).toContainText('Ln 4');
   await page.keyboard.type('typed!');
-  for (const k of ['Enter', 'Backspace', 'Tab', 'Delete', 'Control+z', 'Control+a', 'Control+x', 'Control+v']) await page.keyboard.press(k);
+  for (const k of ['Enter', 'Backspace', 'Tab', 'Delete', 'ControlOrMeta+z', 'ControlOrMeta+a', 'ControlOrMeta+x', 'ControlOrMeta+v']) await page.keyboard.press(k);
   expect(await content(page, 'blob.bin')).toBe(before);
   expect(await dirty(page, 'blob.bin')).toBe(false);
   await expect(page.locator('.se-tab.dirty')).toHaveCount(0);
 
   // Find works; replace is not offered. Reading view is not available (Ctrl+E does nothing).
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('.cm-search input[name=search]')).toBeVisible();
   await expect(page.locator('.cm-search input[name=replace]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+e');
+  await page.keyboard.press('ControlOrMeta+e');
   await expect(page.locator('.se-editor-area')).toHaveClass(/mode-source/);
 
   // Back to viewer: the card again, no banner, no text kept.
@@ -83,7 +83,7 @@ test('a big binary file: the first 2 MB, Load all keeps the cursor and stays rea
   await expect(banner).toContainText('first 2 MB of 2.3 MB');
   expect((await content(page, 'big.bin'))?.length).toBe(2 * 1024 * 1024);
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   const ln = page.locator('.se-status-item[title="Line, column"]');
   await expect(ln).toContainText('Ln 4');
@@ -104,8 +104,8 @@ test('a binary .md shown as text is plain text: no reading view, split or Markdo
   await expect(page.locator('.cm-editor.se-codefile')).toBeVisible();
   await expect(page.locator('.se-modes')).toHaveCount(0);
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+e');
-  await page.keyboard.press('Control+\\');
+  await page.keyboard.press('ControlOrMeta+e');
+  await page.keyboard.press('ControlOrMeta+\\');
   await expect(page.locator('.se-editor-area')).toHaveClass(/mode-source/);
   await expect(page.locator('.se-preview-host')).toBeHidden();
 });

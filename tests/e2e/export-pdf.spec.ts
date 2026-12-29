@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './harness';
 
 async function runCommand(page: Page, title: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await expect(page.getByRole('dialog').locator('input')).toBeFocused();
   await page.keyboard.type(title);
   await expect(page.getByRole('dialog').getByText(title, { exact: false }).first()).toBeVisible();

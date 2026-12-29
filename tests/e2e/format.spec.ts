@@ -12,7 +12,7 @@ async function openFile(page: Page, path: string, marker: string) {
 }
 
 async function palette(page: Page, query: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   const input = page.getByRole('dialog').locator('input');
   await expect(input).toBeFocused();
   // The palette may or may not pre-fill ">" for command mode; typing it twice is harmless either way.
@@ -55,7 +55,7 @@ test('Shift+Alt+F formats a PHP file; Ctrl+S writes the formatted file', async (
   await expect(page.locator('.cm-content')).toContainText('public function show(int $id)');
   expect(requested.some((u) => /\/standalone-[\w-]+\.js/.test(u))).toBe(true);
 
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => ws.read('code/UserController.php')).toBe(FORMATTED_PHP);
 
   // Formatting again is a no-op.
@@ -121,7 +121,7 @@ test('Ctrl+Alt+F formats only the code block at the cursor', async ({ page, ws }
   await ws.open(page);
   await openFile(page, 'notes/two-blocks.md', 'Two');
   await page.evaluate(() => (window as any).__secEdit.editor.reveal({ line: 9, col: 3 }));
-  await page.keyboard.press('Control+Alt+f');
+  await page.keyboard.press('ControlOrMeta+Alt+f');
   await expect.poll(() => content(page), { timeout: 20000 }).toBe('# Two\n\n```json\n{"first":1}\n```\n\ntext\n\n```json\n{ "second": 2 }\n```\n');
 });
 
@@ -146,21 +146,21 @@ test('format on save: explicit save formats, autosave does not; .prettierrc is r
 
   // Typing + autosave must write the text as typed (no formatting behind the user's back).
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('const  typed=1');
   if (await page.evaluate(() => (window as any).__secEdit.settings.value.autosave)) {
     await expect.poll(() => ws.read('code/save-me.ts'), { timeout: 10000 }).toContain('const  typed=1');
     expect(await ws.read('code/save-me.ts')).toContain('{b:"x"}');
   }
 
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const expected = "const a = { b: 'x' }\nconst typed = 1\n";
   await expect.poll(() => ws.read('code/save-me.ts'), { timeout: 20000 }).toBe(expected);
   expect(await content(page)).toBe(expected);
 
   // A file with a syntax error still saves (unformatted) and tells the user why.
   await page.keyboard.type('\nconst = ;');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => ws.read('code/save-me.ts'), { timeout: 20000 }).toContain('const = ;');
   await expect.poll(() => toasts(page)).toContainEqual(expect.stringMatching(/^Saved without formatting: TypeScript syntax error at \d+:\d+/));
 });
@@ -182,6 +182,6 @@ test('formatting keeps the cursor on the same token and is a single undo step', 
   await expect.poll(() => content(page), { timeout: 20000 }).toBe(FORMATTED_PHP);
   const at = await page.evaluate(() => (window as any).__secEdit.editor.getCursorOffset() as number);
   expect(FORMATTED_PHP.slice(at, at + 7)).toBe('orderBy');
-  await page.locator('.cm-content').press('Control+z');
+  await page.locator('.cm-content').press('ControlOrMeta+z');
   await expect.poll(() => content(page)).toBe(original);
 });

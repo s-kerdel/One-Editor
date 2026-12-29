@@ -14,6 +14,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { MCP_WRITES_ENABLED } from '../../src/shared/mcp';
 import { TOKEN_ENV, generateToken, hashToken, tokenHint } from '../../src/mcp/tokens';
+import { isMac } from './platform';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '../..');
@@ -62,7 +63,7 @@ async function rig(o: { enabled?: boolean; mode?: 'read' | 'write'; settings?: R
   writeConfig({ version: 1, enabled: o.enabled ?? true, folders: [{ id: 'a1b2c3d4', alias: 'fixture', path: ws, mode: o.mode ?? 'read' }] });
   fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ 'mcp.maxReadKB': 4, ...o.settings }));
   // HOME and XDG_DATA_HOME inside the run folder: a delete's trash can never reach the real home.
-  return { dir, ws, config, writeConfig, env: { SEC_EDIT_CONFIG_DIR: config, SEC_EDIT_MCP_POLL_MS: '150', TMPDIR: path.join(dir, 'tmp'), HOME: dir, XDG_DATA_HOME: path.join(dir, 'xdg'), [TOKEN_ENV]: token, ...o.env } };
+  return { dir, ws, config, writeConfig, env: { SEC_EDIT_CONFIG_DIR: config, SEC_EDIT_MCP_POLL_MS: '150', TMPDIR: path.join(dir, 'tmp'), HOME: dir, XDG_DATA_HOME: path.join(dir, 'xdg'), [TOKEN_ENV]: token, ...(isMac ? { SEC_EDIT_TRASH_DIR: path.join(dir, 'trash') } : {}), ...o.env } }; // macOS: Finder would use the real Trash
 }
 
 async function connect(r: Rig, args: string[] = []) {
@@ -305,8 +306,8 @@ test('read-write folder: write tools edit, move and delete (to the trash inside 
     await call('delete', { path: name });
     expect(fs.existsSync(path.join(r.ws, name))).toBe(false);
     // The XDG trash of this run (XDG_DATA_HOME), never the real home's.
-    expect(fs.readdirSync(path.join(r.dir, 'xdg/Trash/files'))).toContain('kubernetes.md');
-    expect(fs.readFileSync(path.join(r.dir, 'xdg/Trash/info/kubernetes.md.trashinfo'), 'utf8')).toContain(`Path=${encodeURI(path.join(r.ws, name))}`);
+    expect(fs.readdirSync(path.join(r.dir, isMac ? 'trash' : 'xdg/Trash/files'))).toContain('kubernetes.md');
+    if (!isMac) expect(fs.readFileSync(path.join(r.dir, 'xdg/Trash/info/kubernetes.md.trashinfo'), 'utf8')).toContain(`Path=${encodeURI(path.join(r.ws, name))}`);
     expect(os.homedir()).not.toBe(r.dir);
     // Off limits whatever the mode.
     for (const p of ['.secret/plan.md', 'id_rsa', 'node_modules/x.md', 'notes/escape.md']) {

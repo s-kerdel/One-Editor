@@ -172,7 +172,7 @@ test('shortcuts pressed while a lazy chunk is still loading are queued, typed te
   await page.locator('.cm-content').click();
   const before = await page.evaluate(() => (window as any).__secEdit.editor.getContent());
 
-  await page.keyboard.press('Control+p');
+  await page.keyboard.press('ControlOrMeta+p');
   await page.keyboard.type('deepnote');
   expect(await page.locator('[role="dialog"]').count(), 'palette cannot be open yet: its chunk is held back').toBe(0);
   expect(held).toBeGreaterThan(0);
@@ -191,18 +191,18 @@ test('lazy panels and overlays open from a cold start', async ({ page, ws }) => 
   page.on('pageerror', (e) => errors.push(e.message));
   await ws.open(page);
   // No waiting for idle preloads: every one of these must work straight after ready.
-  await page.keyboard.press('Control+Shift+f');
+  await page.keyboard.press('ControlOrMeta+Shift+f');
   await expect(page.getByLabel('Search query')).toBeFocused();
-  await page.keyboard.press('Control+Alt+o');
+  await page.keyboard.press('ControlOrMeta+Alt+o');
   await expect(page.locator('.se-sidebar[data-panel="outline"]')).toBeVisible();
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press('ControlOrMeta+,');
   await expect(page.locator('.se-settings, [aria-label="Settings"][role="dialog"]').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('.se-nav-btn[data-panel="files"]').click();
   await page.locator('.se-tree-row', { hasText: 'README.md' }).click({ button: 'right' });
   await expect(page.locator('.se-menu-item', { hasText: 'Rename' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type('format on save');
   await expect(page.getByRole('dialog').locator('input')).toHaveValue('>format on save');
   await expect(page.locator('.se-pal-item[data-command-id="format.toggleOnSave"]')).toBeVisible();

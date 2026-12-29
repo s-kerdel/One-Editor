@@ -54,7 +54,7 @@ test('closing a dirty tab: autosave saves; without autosave the user is asked (C
   await openViaTree(page, 'README.md');
   await focusEditorEnd(page);
   await page.keyboard.type('typed right before closing');
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await expect(tab(page, 'README.md')).toHaveCount(0);
   await expect.poll(() => ws.read('README.md')).toContain('typed right before closing');
 
@@ -66,13 +66,13 @@ test('closing a dirty tab: autosave saves; without autosave the user is asked (C
   await expect(tab(page, 'kubernetes.md').locator('.se-tab-dirty')).toHaveCount(1);
   const dialog = page.locator('.se-dialog');
 
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await expect(dialog).toContainText('Save changes to kubernetes.md?');
   await dialog.locator('.se-btn', { hasText: 'Cancel' }).click();
   await expect(tab(page, 'kubernetes.md')).toHaveCount(1);
   expect(await content(page)).toContain('unsaved line');
 
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await dialog.locator('.se-btn', { hasText: 'Don’t save' }).click();
   await expect(tab(page, 'kubernetes.md')).toHaveCount(0);
   expect(await ws.read('notes/kubernetes.md')).toBe(original);
@@ -82,7 +82,7 @@ test('closing a dirty tab: autosave saves; without autosave the user is asked (C
   expect(await content(page)).toBe(original);
   await focusEditorEnd(page);
   await page.keyboard.type('\nkept line');
-  await page.keyboard.press('Control+w');
+  await page.keyboard.press('ControlOrMeta+w');
   await dialog.locator('.se-btn', { hasText: /^Save$/ }).click();
   await expect(tab(page, 'kubernetes.md')).toHaveCount(0);
   await expect.poll(() => ws.read('notes/kubernetes.md')).toBe(original + '\nkept line');

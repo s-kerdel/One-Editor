@@ -10,9 +10,9 @@ test('svg opens editable, previews, saves as svg', async ({ page, ws }) => {
   await expect(page.locator('.se-svg-preview img')).toBeVisible();
   await page.getByRole('button', { name: 'Edit source' }).click();
   await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('<!-- edited -->');
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => ws.read('logo.svg')).toContain('<!-- edited -->');
 });
 

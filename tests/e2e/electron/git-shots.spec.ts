@@ -43,7 +43,7 @@ for (const style of ['shelf', 'classic'] as const) {
 
       // 2. diff view, side by side
       await page.keyboard.press('Escape');
-      await page.keyboard.press('Control+Shift+P');
+      await page.keyboard.press('ControlOrMeta+Shift+P');
       await page.keyboard.type('Diff with last commit');
       await page.keyboard.press('Enter');
       await page.locator('.se-git-diff').getByRole('radio', { name: 'Side by side' }).click();
@@ -53,7 +53,7 @@ for (const style of ['shelf', 'classic'] as const) {
       await page.keyboard.press('Escape');
 
       // 3. Source control pane with history open
-      await page.keyboard.press('Control+Shift+G');
+      await page.keyboard.press('ControlOrMeta+Shift+G');
       const scm = page.getByTestId('scm');
       await expect(scm).toBeVisible();
       await scm.getByLabel('Commit message').fill('Tweak the app');

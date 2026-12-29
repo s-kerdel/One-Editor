@@ -32,7 +32,7 @@ for (const style of ['shelf', 'classic'] as const) {
   test(`${style}: 60 tabs — hidden tabs leave the title bar's drag areas alone, at every scroll position`, async ({ page, ws }) => {
     await setup(page, ws);
     if (style === 'classic') {
-      await page.keyboard.press('Control+,');
+      await page.keyboard.press('ControlOrMeta+,');
       await page.locator('[data-setting="sidebarStyle"] [data-value="classic"]').click();
       await page.keyboard.press('Escape');
       await expect(page.locator('.se-root.ui-classic.frame-integrated .se-activity')).toBeVisible();
@@ -46,7 +46,7 @@ for (const style of ['shelf', 'classic'] as const) {
       expect(r.leaks, where).toEqual([]);
     }
     // File overview open: it takes the window's top-right corner (a drag band) next to the strip's end.
-    await page.keyboard.press('Control+Alt+b');
+    await page.keyboard.press('ControlOrMeta+Alt+b');
     await expect(page.locator('.se-overview .se-ov-head')).toBeVisible();
     for (const [where, r] of Object.entries(await everyScroll(page))) {
       expect(r.mismatches, `overview open, ${where}`).toEqual([]);

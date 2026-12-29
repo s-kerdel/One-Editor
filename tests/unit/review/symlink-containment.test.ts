@@ -142,7 +142,8 @@ describe('links that point outside the folder', () => {
     fs.symlinkSync(path.join(root, 'notes', 'a.md'), path.join(root, 'notes', 'late-in.md'));
     for (const p of ['notes/late.md', 'notes/late-dir', 'notes/late-in.md']) (ws as unknown as { queue(p: string): void }).queue(p);
     await new Promise((r) => setTimeout(r, 400));
-    expect(events).toEqual(['add:notes/late-in.md']);
+    // Only the new links: macOS (FSEvents) also reports what beforeEach wrote just before the watch began.
+    expect(events.filter((e) => e.includes('late'))).toEqual(['add:notes/late-in.md']);
     expect(ws.filePaths()).not.toContain('notes/late.md');
   });
 

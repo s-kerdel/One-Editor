@@ -131,7 +131,7 @@ test.describe('hostile markdown', () => {
     await page.evaluate(() => (window as any).__secEdit.openFile('evil.md'));
     await expect(page.locator('.se-preview .se-embed.is-loaded')).toHaveCount(1);
     const download = page.waitForEvent('download');
-    await page.keyboard.press('Control+Shift+p');
+    await page.keyboard.press('ControlOrMeta+Shift+p');
     await page.keyboard.type('Export note to HTML');
     await page.keyboard.press('Enter');
     const dl = await download;

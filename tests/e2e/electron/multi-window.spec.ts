@@ -58,7 +58,7 @@ async function secondLaunch(userData: string, args: string[]) {
 }
 
 async function runCommand(page: Page, text: string, id: string) {
-  await page.keyboard.press('Control+Shift+p');
+  await page.keyboard.press('ControlOrMeta+Shift+p');
   await page.keyboard.type(text);
   await expect(page.locator('.se-pal-item').first()).toHaveAttribute('data-command-id', id);
   await page.keyboard.press('Enter');
@@ -104,7 +104,7 @@ test('Ctrl+Shift+N opens a start screen that lists it; a folder switches this wi
   const { app, page } = await el.launch([el.ws]);
 
   const opened = app.waitForEvent('window');
-  await page.keyboard.press('Control+Shift+n');
+  await page.keyboard.press('ControlOrMeta+Shift+n');
   const fresh = await opened;
   await fresh.waitForSelector('html[data-ready="true"]');
   expect(await rootOf(fresh)).toBe('');
@@ -237,10 +237,10 @@ test('shared across windows: web server and MCP status, settings; each window se
   expect(pid).toBeTruthy();
 
   // MCP: turned on in A, B's panel follows live.
-  await pb.keyboard.press('Control+,');
+  await pb.keyboard.press('ControlOrMeta+,');
   await pb.locator('[data-nav="mcp"]').click();
   await expect(pb.locator('[data-testid="mcp-state"]')).toHaveAttribute('data-on', 'no');
-  await pa.keyboard.press('Control+,');
+  await pa.keyboard.press('ControlOrMeta+,');
   await pa.locator('[data-nav="mcp"]').click();
   await pa.locator('[data-testid="mcp-enable"]').click();
   await expect(pa.locator('[data-testid="mcp-state"]')).toHaveAttribute('data-on', 'yes');
