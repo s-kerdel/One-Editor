@@ -155,6 +155,7 @@ describe('schedule', () => {
     expect(isCheckDue(true, NOW - CHECK_INTERVAL_MS + 1, NOW)).toBe(false);
     expect(isCheckDue(true, NOW - DAY, NOW)).toBe(false);
     expect(isCheckDue(true, NOW + DAY, NOW)).toBe(true); // clock was set back
+    expect(isCheckDue(true, NOW + 2000, NOW)).toBe(false); // a time sync step is not
   });
 });
 

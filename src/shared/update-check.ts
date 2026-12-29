@@ -174,11 +174,13 @@ const isReleaseVersion = (v: unknown): v is string => typeof v === 'string' && v
 // ---- schedule ---------------------------------------------------------------------------------------
 
 /** The automatic check after launch: only when switched on and the last complete check is a week old. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
 export function isCheckDue(enabled: boolean, lastChecked: number | null, now: number, interval = CHECK_INTERVAL_MS): boolean {
   if (!enabled) return false;
   if (lastChecked === null || !Number.isFinite(lastChecked)) return true;
-  // A clock set back must not silence the check for good.
-  return now - lastChecked >= interval || lastChecked > now;
+  // A clock set back must not silence the check for good. Small steps back are time sync (WSL), not that.
+  return now - lastChecked >= interval || lastChecked - now > CLOCK_SLACK_MS;
 }
 
 // ---- Electron (endoflife.date) ----------------------------------------------------------------------

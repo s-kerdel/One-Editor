@@ -163,6 +163,8 @@ test('combined: zen (tree peek) + git colours off + one folder colour = a calm t
   await peekTree();
   await expect(page.locator(MARKS)).toHaveCount(0);
   await runFromPalette(page, 'toggle git colours in file tree');
-  if (!(await page.locator('.se-zen-peek').count())) await peekTree();
-  await expect(page.locator(MARKS).first()).toBeVisible();
+  await expect(async () => {
+    if (!(await page.locator('.se-zen-peek').count())) await page.locator('.se-zen-strip [data-panel="files"]').click();
+    await expect(page.locator(MARKS).first()).toBeVisible({ timeout: 1000 });
+  }).toPass();
 });
