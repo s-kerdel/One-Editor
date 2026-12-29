@@ -128,7 +128,7 @@ grep -n "keyword" docs/llm/09-reference*.md
 
 - **Pure `planLaunch()`** (`windows.ts`) for argv, `second-instance` and macOS `open-file`. Steps run one at a time (`serial()`): each sees the windows the one before made.
   - **folder:** the window that has it → `focus`; else `new-window`;
-  - **file:** the window whose folder holds it (deepest; folders of the same launch count) → `open-files` (a tab); outside every folder → the window this launch brings to front, else the last focused one (an outside-file tab); no window → `new-window`, folder by `folderForOpenedFile` (a recent folder that holds it, else its own);
+  - **file:** the window whose folder holds it (deepest; folders of the same launch count) → `open-files` (a tab); outside every folder → the window this launch brings to front, else the last focused one (an outside-file tab); no window → `new-window` with no folder (images / PDFs: their own folder). With no paths, the last folder reopens only if `startup.reopenFolder`;
   - **no path:** first launch → the most recent folder; later (Windows taskbar Shift+click, Start menu, CLI) → a start-screen window.
 - One step per window, in launch order: the last one ends in front (`shownOrLater`, ≤ 3 s per window).
 - Files are vouched in the target window's gate, then sent (`app:openRequest` once booted, else `queueOpenRequest`).

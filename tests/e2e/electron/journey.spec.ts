@@ -48,9 +48,12 @@ test('folder + file from the CLI → edit → Ctrl+S → search the command → 
   expect(await page.evaluate(() => (window as any).__secEditSearch.mode.value)).toBe('worker');
   expect(errors).toEqual([]);
 
-  // Relaunch without arguments: same folder, same tab, the saved text is there.
+  // Relaunch without arguments, reopening asked for: same folder, same tab, the saved text is there.
   await page.waitForTimeout(500); // session save is debounced (no observable state in the page)
   await first.app.close();
+  const settings = path.join(el.userData, 'settings.json');
+  const saved = fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings, 'utf8')) : {};
+  fs.writeFileSync(settings, JSON.stringify({ ...saved, 'startup.reopenFolder': true }));
   const second = await el.launch([]);
   expect(await second.page.evaluate(() => (window as any).__secEdit.workspace.value.name)).toBe('workspace');
   await expect(second.page.locator('.se-sidebar')).toHaveAttribute('data-panel', 'search'); // the panel you left open

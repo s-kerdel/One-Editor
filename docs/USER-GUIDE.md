@@ -36,6 +36,8 @@
 | Do this | How |
 |---|---|
 | Open a folder | Drag it onto the window, or run `One.exe C:\notes` |
+| Edit one file | Open it from your desktop or drop it on an empty One: only that file opens, its folder is not read |
+| Start with the last folder | One starts empty. Settings → **Reopen the last folder at startup** turns it back on |
 | Big or slow folder | The top level shows right away; a folder is listed when you open it. Quick open and search fill in once the whole folder is read |
 | Open a file | `Ctrl+P`, type part of the name, `Enter` |
 | **New window** | `Ctrl+Shift+N` — a window with the start screen, for another folder ([below](#multiple-windows)). Desktop app only |
@@ -234,7 +236,7 @@ Both: `Ctrl+Shift+B` hides / shows the sidebar. In Shelf, the sidebar button at 
 - **Per window:** its folder, tabs and terminals. Secrets of `{{variables}}` follow the window's folder, as before.
 - **Closing:** each window asks about its own unsaved changes. **Quit** or **Restart now** closes every window that way; Cancel in any of them keeps One open.
 - **Windows / Linux:** closing the last window quits One.
-- **macOS:** one icon in the Dock. Right-click it: your windows + **New Window** (also File → New Window). Closing the last window keeps One in the Dock; a click on the icon opens your most recent folder again.
+- **macOS:** one icon in the Dock. Right-click it: your windows + **New Window** (also File → New Window). Closing the last window keeps One in the Dock; a click on the icon opens a new window.
 - **New windows** open a little right of and below the window you came from.
 - **Browser mode:** one window, no New window (`Ctrl+Shift+N` stays the browser's).
 - **Not yet tried on a real Mac**, nor `Shift`+click on the Windows taskbar.

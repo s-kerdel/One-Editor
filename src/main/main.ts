@@ -512,9 +512,11 @@ function main() {
   const windowStateP = readJson<WindowState | null>(stateFile, null);
   const launchPaths = pathsFromArgv(process.argv);
   if (process.env.SEC_EDIT_OPEN) launchPaths.push(path.resolve(process.env.SEC_EDIT_OPEN));
+  /** The folder a launch without paths reopens: none, unless the user asked for the last one. */
+  const startupRecents = async () => ((await appState.getSettings())['startup.reopenFolder'] === true ? (await appState.recentWorkspaces()).filter((d) => fs.existsSync(d)) : []);
   // The first launch's windows: their folders start opening now, in parallel with Chromium's boot.
   const planFirst = async (extra: string[]) => {
-    const [paths, recents] = await Promise.all([classify([...launchPaths, ...extra]), appState.recentWorkspaces()]);
+    const [paths, recents] = await Promise.all([classify([...launchPaths, ...extra]), startupRecents()]);
     return prepareLaunch(plan(paths, recents, true));
   };
   const firstCtxs = planFirst([]);
@@ -543,7 +545,6 @@ function main() {
       firstLaunch,
       isInside: m.isInside,
       samePath: m.samePath,
-      exists: (d) => fs.existsSync(d),
       dirname: (x) => path.dirname(x),
     });
   }
@@ -566,7 +567,7 @@ function main() {
 
   /** Inside serial() only. Executes the steps in order: the last one ends up in front. */
   async function route(raw: string[], firstLaunch: boolean): Promise<void> {
-    const [paths, recents, real] = await Promise.all([classify(raw), appState.recentWorkspaces(), Promise.all(raw.map(realOf))]);
+    const [paths, recents, real] = await Promise.all([classify(raw), firstLaunch ? startupRecents() : appState.recentWorkspaces(), Promise.all(raw.map(realOf))]);
     const reals = new Map(raw.map((x, i) => [x, real[i]] as const));
     const steps = plan(paths, recents, firstLaunch, reals);
     for (const [i, s] of steps.entries()) {
@@ -1201,7 +1202,7 @@ function main() {
     else void routeLaunch([p]).catch((err) => console.error('[sec-edit] open-file failed', err));
   });
 
-  // macOS: a click on the Dock icon with no window open → a window like a fresh launch (the most recent folder).
+  // macOS: a click on the Dock icon with no window open → a window like a fresh launch (empty, or the last folder if asked).
   // Checked inside serial(): after the launch's own windows, and once for clicks in a row.
   app.on('activate', () => {
     void serial(async () => {

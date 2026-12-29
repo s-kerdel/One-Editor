@@ -27,22 +27,30 @@ test('opens the folder given on the command line', async ({ el }) => {
   await expect(page).toHaveTitle(/workspace/);
 });
 
-test('opens a single file given on the command line (inside its folder)', async ({ el }) => {
+test('a single file given on the command line opens alone: no folder scanned, saving works', async ({ el }) => {
+  const first = await el.launch([el.ws]); // a recent folder that holds the file does not pull it in
+  await first.app.close();
   const file = path.join(el.ws, 'notes', 'kubernetes.md');
   const { page } = await el.launch([file]);
   await expect(page.locator('.se-tab.active')).toContainText('kubernetes.md');
   await expect(page.locator('.cm-content')).toContainText('Kubernetes cheatsheet');
-  // Fresh profile → the file's own folder is the workspace.
-  expect(await page.evaluate(() => (window as any).__secEdit.workspace.value.name)).toBe('notes');
+  expect(await page.evaluate(() => (window as any).__secEdit.workspace.value)).toBeNull();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\nSaved alone');
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => fsp.readFile(file, 'utf8')).toContain('Saved alone');
 });
 
-test('a file inside a recent folder opens in that folder', async ({ el }) => {
+test('startup is empty by default; the setting reopens the last folder', async ({ el }) => {
   const first = await el.launch([el.ws]);
   await first.app.close();
-  const { page } = await el.launch([path.join(el.ws, 'deep', 'nested', 'folder', 'Deep note.md')]);
-  await expect(page.locator('.se-tab.active')).toContainText('Deep note.md');
-  expect(await page.evaluate(() => (window as any).__secEdit.activePath.value)).toBe('deep/nested/folder/Deep note.md');
-  await expect(page.locator('.se-tree-row.active')).toContainText('Deep note');
+  const empty = await el.launch([]);
+  expect(await empty.page.evaluate(() => (window as any).__secEdit.workspace.value)).toBeNull();
+  await empty.app.close();
+  await fsp.writeFile(path.join(el.userData, 'settings.json'), JSON.stringify({ 'startup.reopenFolder': true }));
+  const again = await el.launch([]);
+  await expect(again.page.getByTestId('workspace-name')).toHaveText('workspace');
 });
 
 test('edit + Ctrl+S writes to disk (CRLF preserved)', async ({ el }) => {

@@ -304,8 +304,9 @@ export async function openAbsolutePathsNow(paths: string[], o: { newWindow?: boo
       continue;
     }
     if (r.rel === null) {
-      // A folder is open: it stays, and the file opens as a tab on its own (an "external file", shared/external.ts).
-      if (app.workspace.value) {
+      // The file opens as a tab on its own (an "external file", shared/external.ts): an open folder stays, and with
+      // none open nothing gets scanned. Images / PDFs need a folder for their viewer (main/windows.ts VIEWER_FILE).
+      if (app.workspace.value || !/\.(png|jpe?g|gif|webp|avif|ico|bmp|pdf)$/i.test(r.abs)) {
         try {
           await app.openFile(await app.backend.openExternalFile(r.abs));
         } catch (err) {

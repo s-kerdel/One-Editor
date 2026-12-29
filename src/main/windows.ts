@@ -2,7 +2,6 @@
 // (argv, second instance, macOS open-file), and where a new window appears.
 // No electron import: unit-tested, Windows paths included (path.win32).
 type PlatformPath = typeof import('node:path').posix;
-import { folderForOpenedFile } from './protocol';
 import { isInsideDir } from '../backend/pathsafe';
 
 export interface RegistryOptions {
@@ -89,6 +88,9 @@ export function folderMatch(o: { p: PlatformPath; foldCase: boolean; real: (abs:
   };
 }
 
+/** Shown by a viewer that loads them from the open folder (renderer: the same rule, Popups.openAbsolutePathsNow). */
+const VIEWER_FILE = /\.(png|jpe?g|gif|webp|avif|ico|bmp|pdf)$/i;
+
 export interface LaunchPath {
   abs: string;
   kind: 'dir' | 'file';
@@ -106,7 +108,6 @@ export interface LaunchInput {
   /** `foldCase`: a window's own case rule when comparing with its folder; omitted = the platform's. */
   isInside: (child: string, parent: string, foldCase?: boolean) => boolean;
   samePath: (a: string, b: string, foldCase?: boolean) => boolean;
-  exists: (dir: string) => boolean;
   dirname: (p: string) => string;
 }
 
@@ -121,8 +122,9 @@ export type LaunchStep =
  *  - folder: the window that has it open comes to the front, else a new window;
  *  - file: the window whose folder contains it (deepest wins; folders this launch opens count), else — an outside file —
  *    the window this launch brings to the front (its last folder / contained file), else the last focused window;
- *    no window at all: a new window, folder by folderForOpenedFile (a recent folder that contains it, else its own folder);
- *  - nothing: first launch → the most recent folder; later → a new window with the start screen.
+ *    no window at all: a new window with NO folder (nothing is scanned or indexed: the file alone). Images and PDFs
+ *    are the exception — their viewer serves them from a folder, so they open their own;
+ *  - nothing: first launch → `recents[0]` (main passes none unless the user asked to reopen it); else the start screen.
  */
 export function planLaunch(o: LaunchInput): LaunchStep[] {
   const windowOf = (folder: string) => o.windows.find((w) => w.root !== null && o.samePath(w.root, folder, w.foldsCase));
@@ -144,7 +146,7 @@ export function planLaunch(o: LaunchInput): LaunchStep[] {
   };
   const add = (t: Target) => (targets.push(t), t);
   const openTarget = (id: number) => targets.find((t) => t.id === id) ?? add({ id, folder: null, files: [], order: Infinity });
-  const newTarget = (folder: string) => targets.find((t) => t.id === null && t.folder !== null && o.samePath(t.folder, folder)) ?? add({ id: null, folder, files: [], order: Infinity });
+  const newTarget = (folder: string | null) => targets.find((t) => t.id === null && (folder === null ? t.folder === null : t.folder !== null && o.samePath(t.folder, folder))) ?? add({ id: null, folder, files: [], order: Infinity });
 
   // Folders first: a file of this launch joins a window the same launch opens.
   o.paths.forEach((x, i) => {
@@ -169,7 +171,7 @@ export function planLaunch(o: LaunchInput): LaunchStep[] {
 
   const focused = o.windows.find((w) => w.id === o.lastFocusedId) ?? o.windows.at(-1);
   for (const f of outside) {
-    const t = front.t ?? (focused ? openTarget(focused.id) : newTarget(folderForOpenedFile({ current: null, file: f.abs, recents: o.recents, isInside: o.isInside, exists: o.exists, dirname: o.dirname }) ?? o.dirname(f.abs)));
+    const t = front.t ?? (focused ? openTarget(focused.id) : newTarget(VIEWER_FILE.test(f.abs) ? o.dirname(f.abs) : null));
     reach(t, f.at, f.abs);
   }
 

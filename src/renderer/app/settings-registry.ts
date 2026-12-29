@@ -508,6 +508,7 @@ const defs: Draft[] = [
     default: null,
     control: { type: 'associations' },
   },
+  { key: 'startup.reopenFolder', section: 'files', label: 'Reopen the last folder at startup', description: 'Off: One starts empty. A file opened from your desktop always opens on its own.', keywords: ['recent', 'startup', 'launch', 'restore', 'empty'], default: false, control: { type: 'toggle' }, desktopOnly: true },
   { key: 'confirmDelete', section: 'files', label: 'Confirm before deleting', description: 'Ask before moving files to the trash.', keywords: ['trash', 'recycle bin', 'remove'], default: D.confirmDelete ?? true, control: { type: 'toggle' } },
   {
     key: 'git.enabled',

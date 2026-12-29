@@ -79,13 +79,11 @@ describe('WindowRegistry', () => {
 const posixHelpers = {
   isInside: (c: string, p: string) => isInsideDir(c, p, path.posix, false),
   samePath: (a: string, b: string) => path.posix.resolve(a) === path.posix.resolve(b),
-  exists: () => true,
   dirname: path.posix.dirname,
 };
 const winHelpers = {
   isInside: (c: string, p: string) => isInsideDir(c, p, path.win32, true),
   samePath: (a: string, b: string) => path.win32.resolve(a).toLowerCase() === path.win32.resolve(b).toLowerCase(),
-  exists: () => true,
   dirname: path.win32.dirname,
 };
 const dir = (abs: string) => ({ abs, kind: 'dir' as const });
@@ -144,12 +142,15 @@ describe('planLaunch: files', () => {
   it('an outside file goes to an empty window too (the renderer opens its folder there)', () => {
     expect(plan({ windows: [{ id: 1, root: null }], lastFocusedId: 1, paths: [file('/n/a.md')] })).toEqual([{ kind: 'open-files', id: 1, files: ['/n/a.md'] }]);
   });
-  it('no window: a new window in the most recent existing folder that contains it, else its own folder', () => {
-    expect(plan({ recents: ['/x', '/n'], paths: [file('/n/sub/a.md')] })).toEqual([{ kind: 'new-window', folder: '/n', files: ['/n/sub/a.md'] }]);
-    expect(plan({ recents: ['/n'], exists: () => false, paths: [file('/n/sub/a.md')] })).toEqual([{ kind: 'new-window', folder: '/n/sub', files: ['/n/sub/a.md'] }]);
+  it('no window: a file opens with no folder (nothing scanned), even inside a recent one', () => {
+    expect(plan({ recents: ['/n'], paths: [file('/n/sub/a.md')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/n/sub/a.md'] }]);
   });
-  it('no window, files of different folders: one window, the others as outside tabs (as one window did)', () => {
-    expect(plan({ paths: [file('/x/a.md'), file('/y/b.md'), file('/x/c.md')] })).toEqual([{ kind: 'new-window', folder: '/x', files: ['/x/a.md', '/y/b.md', '/x/c.md'] }]);
+  it('no window: an image or PDF opens its own folder (its viewer loads from there)', () => {
+    expect(plan({ paths: [file('/n/sub/a.PNG')] })).toEqual([{ kind: 'new-window', folder: '/n/sub', files: ['/n/sub/a.PNG'] }]);
+    expect(plan({ paths: [file('/n/a.svg')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/n/a.svg'] }]);
+  });
+  it('no window, files of different folders: one window', () => {
+    expect(plan({ paths: [file('/x/a.md'), file('/y/b.md'), file('/x/c.md')] })).toEqual([{ kind: 'new-window', folder: null, files: ['/x/a.md', '/y/b.md', '/x/c.md'] }]);
   });
   it('several files for one window: one step, each file once', () => {
     const windows = [{ id: 1, root: '/w' }];
@@ -159,9 +160,6 @@ describe('planLaunch: files', () => {
     const base = { windows: [{ id: 1, root: 'C:\\Users\\me\\Notes' }, { id: 2, root: 'D:\\Work' }], lastFocusedId: 2, recents: [], firstLaunch: false, ...winHelpers };
     expect(planLaunch({ ...base, paths: [file('c:\\users\\me\\notes\\todo.md')] })).toEqual([{ kind: 'open-files', id: 1, files: ['c:\\users\\me\\notes\\todo.md'] }]);
     expect(planLaunch({ ...base, paths: [file('E:\\x.txt')] })).toEqual([{ kind: 'open-files', id: 2, files: ['E:\\x.txt'] }]);
-    // No window: the recent folder, compared case-folded.
-    const none = { ...base, windows: [], lastFocusedId: null, recents: ['C:\\Users\\me\\Notes'] };
-    expect(planLaunch({ ...none, paths: [file('C:\\USERS\\me\\notes\\a.md')] })).toEqual([{ kind: 'new-window', folder: 'C:\\Users\\me\\Notes', files: ['C:\\USERS\\me\\notes\\a.md'] }]);
   });
 });
 
