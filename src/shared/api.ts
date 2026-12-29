@@ -21,6 +21,8 @@ export interface TreeNode {
   children?: TreeNode[]; // dirs only, sorted: dirs first, then files, natural order
   /** Root only: listing stopped early because the folder is huge. */
   truncated?: boolean;
+  /** A folder whose entries are not listed yet (`listDir` while the full walk still runs). */
+  partial?: boolean;
 }
 
 export interface WorkspaceInfo {
@@ -236,6 +238,8 @@ export interface BackendApi {
 
   /** Whole tree, or just the subtree at `path` (used after a folder appears on disk). */
   listTree(path?: RelPath): Promise<TreeNode>;
+  /** One folder's entries (subfolders `partial`): for showing a big folder before `listTree` answers. */
+  listDir(path?: RelPath): Promise<TreeNode>;
   /**
    * `maxBytes`: fail with ETOOBIG instead of reading a bigger file (a cheap existence / size probe).
    * `asText`: the user asked to see a file `decode()` calls binary: its bytes come back as best-effort
@@ -352,6 +356,7 @@ export const RPC_METHODS = [
   'forgetRecent',
   'resolvePath',
   'listTree',
+  'listDir',
   'readFile',
   'writeFile',
   'createFile',

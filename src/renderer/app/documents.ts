@@ -4,7 +4,7 @@
 // writes/renames/deletes never echo), so this module emits file:updated / file:renamed for our own
 // operations too — consumers (search, knowledge) see one consistent stream.
 import { batch, signal } from '@preact/signals';
-import type { FileData, SessionState } from '@shared/api';
+import type { FileData, SessionState, TreeNode } from '@shared/api';
 import { isMarkdown } from '@shared/paths';
 import { isScratchPath } from '@shared/external';
 import { app, type DocState, type RevealTarget } from './app';
@@ -27,6 +27,30 @@ let resolveEditor: () => void = () => {};
 export const editorReady = new Promise<void>((r) => (resolveEditor = r));
 export function markEditorReady() {
   resolveEditor();
+}
+
+/** How long the full walk may take before the top level is shown on its own. */
+const SLOW_TREE_MS = 150;
+
+/** The first tree of a folder. A slow walk shows the top level meanwhile (./tree-partial). */
+export async function firstTree(walk: Promise<TreeNode | null>): Promise<TreeNode> {
+  let partial: Promise<typeof import('./tree-partial')> | null = null;
+  const slow = setTimeout(() => {
+    partial = import('./tree-partial');
+    void partial.then((m) => m.showTopLevel()).catch(() => {});
+  }, SLOW_TREE_MS);
+  try {
+    let tree = (await walk) ?? (await app.backend.listTree());
+    if (partial) {
+      const m = await (partial as Promise<typeof import('./tree-partial')>);
+      // Something was created, renamed or moved while the walk ran: it may have missed it.
+      if (m.changedSinceShown()) tree = await app.backend.listTree();
+      m.finish();
+    }
+    return tree;
+  } finally {
+    clearTimeout(slow);
+  }
 }
 
 export async function refreshTree() {
@@ -298,8 +322,16 @@ export async function restoreSession(s: SessionState | null) {
   folderState = {};
   for (const k of FOLDER_KEYS) if (s?.[k] !== undefined) (folderState as Record<string, unknown>)[k] = s[k];
   folderSeeded = true;
+  const openedMeanwhile = [...ui.expanded.peek()];
   applySessionLayout(s);
-  if (s) {
+  // Folders and files opened while the tree was still loading stay open.
+  if (openedMeanwhile.length) ui.expanded.value = new Set([...ui.expanded.peek(), ...openedMeanwhile]);
+  const early = app.tabs.peek();
+  if (s && early.length) {
+    const files = new Set(app.files.value);
+    const have = new Set(early.map((t) => t.path));
+    app.tabs.value = [...s.openTabs.filter((p) => files.has(p) && !have.has(p)).map((path) => ({ path })), ...early];
+  } else if (s) {
     const files = new Set(app.files.value);
     const tabs = s.openTabs.filter((p) => files.has(p));
     app.tabs.value = tabs.map((path) => ({ path }));

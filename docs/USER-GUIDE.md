@@ -36,6 +36,7 @@
 | Do this | How |
 |---|---|
 | Open a folder | Drag it onto the window, or run `One.exe C:\notes` |
+| Big or slow folder | The top level shows right away; a folder is listed when you open it. Quick open and search fill in once the whole folder is read |
 | Open a file | `Ctrl+P`, type part of the name, `Enter` |
 | **New window** | `Ctrl+Shift+N` — a window with the start screen, for another folder ([below](#multiple-windows)). Desktop app only |
 | New note | `Ctrl+N`, then type its name — it lands in the folder **selected in the tree** (even while you edit a file elsewhere), else next to the open file |

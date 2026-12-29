@@ -8,7 +8,7 @@ import './styles/app.css';
 import { app } from './app/app';
 import { Layout, FilesPanel, preloadPopups, preloadClassicUi, preloadDocChrome } from './app/Layout';
 import { installGlobalKeymap } from './app/commands';
-import { applySessionLayout, installDocuments, openWorkspace, restoreSession } from './app/documents';
+import { applySessionLayout, firstTree, installDocuments, openWorkspace, restoreSession } from './app/documents';
 import { installShell } from './app/shell';
 import { applySettingsToDom } from './app/settings';
 import { loadEditorModule, loadPreviewModule } from './app/EditorArea';
@@ -101,7 +101,7 @@ async function boot() {
   );
 
   if (b.workspace) {
-    const tree = (await treeP) ?? (await app.backend.listTree());
+    const tree = await firstTree(treeP);
     app.tree.value = tree;
     app.events.emit('tree:changed', tree);
     app.events.emit('workspace:opened', b.workspace);

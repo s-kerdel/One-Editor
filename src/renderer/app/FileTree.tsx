@@ -113,6 +113,11 @@ function TreeRow({ row, index }: { row: Row; index: number }) {
   const dirty = !isDir && app.docs.get(node.path)?.dirty.value;
   const g = gitUi.value; // git marks (lazy chunk): nothing until it has loaded
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Open but not listed yet (the full walk still runs): list this folder now.
+  const unlisted = node.partial && row.expanded;
+  useEffect(() => {
+    if (unlisted) void import('./tree-partial').then((m) => m.loadDir(node.path));
+  }, [unlisted, node.path]);
 
   if (row.create) {
     return (
@@ -225,7 +230,7 @@ function TreeRow({ row, index }: { row: Row; index: number }) {
         </span>
       )}
       {g && <g.Mark path={node.path} dir={isDir} />}
-      {isDir && !classic && ui.renaming.value !== node.path && <span class="se-tree-count">{node.children?.length ?? 0}</span>}
+      {isDir && !node.partial && !classic && ui.renaming.value !== node.path && <span class="se-tree-count">{node.children?.length ?? 0}</span>}
       {node.symlink && <span class="se-tree-badge" title="Symbolic link">↪</span>}
       {dirty && <span class="se-tree-dirty" title="Unsaved changes" />}
     </div>

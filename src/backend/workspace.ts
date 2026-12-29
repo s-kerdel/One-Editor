@@ -655,6 +655,14 @@ export class Workspace {
   }
 
   /**
+   * One folder's entries, its subfolders marked `partial` (not listed yet): what the tree shows while the full
+   * walk of a big folder still runs. Leaves the index alone.
+   */
+  async listDir(sub = ''): Promise<TreeNode> {
+    return this.walkTree(sub, true);
+  }
+
+  /**
    * readdir for tree walks, at most (libuv threads − 1) at a time. An uncapped walk queues hundreds
    * of readdirs ahead of every other fs call: the launch session read and any file open waited for
    * the whole walk (~40 ms on 12k entries); capped they wait ~2 ms, for a few ms more walk.
@@ -719,7 +727,7 @@ export class Workspace {
     }
   }
 
-  private async walkTree(sub: string): Promise<TreeNode> {
+  private async walkTree(sub: string, shallow = false): Promise<TreeNode> {
     const walkStart = Date.now();
     const base = normalize(sub);
     const absBase = this.abs(base);
@@ -730,20 +738,23 @@ export class Workspace {
       const st = await fsp.stat(absBase).catch(() => null);
       if (!st?.isDirectory()) throw new BackendFailure('ENOENT', `Not a folder: ${sub}`);
     }
-    const index = base ? this.index : new Map<string, Entry>();
+    // `shallow` (listDir) reads one folder into throw-away maps: the full walk owns the index.
+    const whole = !base && !shallow;
+    const part = !!base && !shallow;
+    const index = part ? this.index : new Map<string, Entry>();
     // Entries we knew before (with mtimes) so change detection stays precise after a relist.
-    const known = base ? new Map<string, Entry>() : this.index;
-    if (base) {
+    const known = part ? new Map<string, Entry>() : shallow ? new Map<string, Entry>() : this.index;
+    if (part) {
       for (const [k, v] of index) if (k !== base && isUnder(k, base)) known.set(k, v);
       for (const k of known.keys()) index.delete(k);
     }
     let count = 0;
     let truncated = false;
     const matcher = this.matcher;
-    const ignoreDirs = base ? this.ignoreDirs : new Set<string>();
-    const repoDirs = base ? this.repoDirs : new Set<string>();
-    const links = base ? this.links : new Set<string>();
-    if (base) {
+    const ignoreDirs = part ? this.ignoreDirs : new Set<string>();
+    const repoDirs = part ? this.repoDirs : new Set<string>();
+    const links = part ? this.links : new Set<string>();
+    if (part) {
       for (const d of [...ignoreDirs]) if (isUnder(d, base)) ignoreDirs.delete(d);
       for (const d of [...repoDirs]) if (isUnder(d, base)) repoDirs.delete(d);
       for (const d of [...links]) if (d !== base && isUnder(d, base)) links.delete(d);
@@ -760,7 +771,8 @@ export class Workspace {
       if (deny?.rootInside) return [];
       let entries: fs.Dirent[];
       try {
-        entries = await this.readdirInSlot(absDir);
+        // shallow: past the queue of a running full walk (one libuv thread is always left free for this).
+        entries = shallow ? await fsp.readdir(absDir, { withFileTypes: true }) : await this.readdirInSlot(absDir);
       } catch {
         return [];
       }
@@ -784,7 +796,8 @@ export class Workspace {
           const node: TreeNode = { name: e.name, path: rel, kind: 'dir', children: [] };
           index.set(rel, { kind: 'dir' });
           nodes.push(node);
-          if (depth < MAX_DEPTH) pending.push(walk(abs, rel, depth + 1, followed, realRel).then((c) => void (node.children = c)));
+          if (shallow) node.partial = true;
+          else if (depth < MAX_DEPTH) pending.push(walk(abs, rel, depth + 1, followed, realRel).then((c) => void (node.children = c)));
         } else if (e.isFile()) {
           nodes.push({ name: e.name, path: rel, kind: 'file' });
           const old = known.get(rel);
@@ -808,6 +821,7 @@ export class Workspace {
                 nodes.push(node);
                 index.set(rel, { kind: 'dir' });
                 links.add(rel);
+                if (shallow) return void (node.partial = true);
                 // Symlink loops: never follow a link whose target contains the current dir or was already followed.
                 const here = await fsp.realpath(absDir).catch(() => absDir);
                 const cmp = (p: string) => (fold ? p.toLowerCase() : p);
@@ -822,8 +836,11 @@ export class Workspace {
       return nodes.sort(compareNodes);
     };
 
-    if (!base) this.fullWalks++;
+    if (whole) this.fullWalks++;
     const children = await walk(absBase, base, depthOf(base), [], baseReal);
+    const node: TreeNode = { name: base ? path.basename(absBase) : path.basename(this.root) || this.root, path: base, kind: 'dir', children };
+    if (truncated) node.truncated = true;
+    if (shallow) return node;
     this.indexVersion++;
     this.ignoreVersion++;
     if (!base) {
@@ -843,8 +860,6 @@ export class Workspace {
       this.watchDir(base);
       for (const [k, v] of index) if (v.kind === 'dir' && isUnder(k, base)) this.watchDir(k);
     }
-    const node: TreeNode = { name: base ? path.basename(absBase) : path.basename(this.root) || this.root, path: base, kind: 'dir', children };
-    if (truncated) node.truncated = true;
     return node;
   }
 
