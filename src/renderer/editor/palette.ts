@@ -4,7 +4,7 @@ import type { EditorView } from '@codemirror/view';
 import type { StateCommand } from '@codemirror/state';
 import { foldAll, unfoldAll, foldCode, unfoldCode } from '@codemirror/language';
 import { gotoLine, openSearchPanel, selectNextOccurrence } from '@codemirror/search';
-import { toggleComment, moveLineUp, moveLineDown, copyLineDown, selectLine, cursorSyntaxLeft, cursorSyntaxRight } from '@codemirror/commands';
+import { toggleComment, moveLineUp, moveLineDown, copyLineDown, selectLine, cursorSyntaxLeft, cursorSyntaxRight, addCursorAbove, addCursorBelow } from '@codemirror/commands';
 import { registerCommands, type Command } from '../app/commands';
 import { app } from '../app/app';
 import { updateSettings } from '../app/settings';
@@ -18,6 +18,8 @@ import { openPropertiesEditor } from './properties';
 import { focusToolbar } from './toolbar';
 import { findUsagesAt, goToDefinitionAt } from './gotodef';
 import { acceptAll, acceptAtCursor, conflictCount, firstConflict, nextConflict, previousConflict } from '../git/conflicts';
+
+const isLinux = typeof navigator !== 'undefined' && /Linux/.test(navigator.platform);
 
 export interface PaletteContext {
   view: () => EditorView | null;
@@ -102,6 +104,8 @@ export function registerEditorCommands(ctx: PaletteContext) {
     cmd('find', 'Editor: Find in file', runOn(openSearchPanel), { when: any, displayKeys: ['Mod-f'] }),
     cmd('replace', 'Editor: Replace in file', runOn(openReplacePanel), { when: any, displayKeys: ['Mod-h'] }),
     cmd('selectNext', 'Editor: Add selection to next match', state(selectNextOccurrence), { when: any, displayKeys: ['Mod-d'], keywords: ['multi cursor'] }),
+    cmd('addCursorAbove', 'Editor: Add cursor above', runOn(addCursorAbove), { when: any, displayKeys: [isLinux ? 'Ctrl-Shift-ArrowUp' : 'Mod-Alt-ArrowUp'], keywords: ['multi cursor', 'column'] }),
+    cmd('addCursorBelow', 'Editor: Add cursor below', runOn(addCursorBelow), { when: any, displayKeys: [isLinux ? 'Ctrl-Shift-ArrowDown' : 'Mod-Alt-ArrowDown'], keywords: ['multi cursor', 'column'] }),
     cmd('toggleComment', 'Editor: Toggle line comment', runOn(toggleComment), { when: any, displayKeys: ['Mod-/'] }),
     cmd('moveLineUp', 'Editor: Move line up', runOn(moveLineUp), { when: any, displayKeys: ['Alt-ArrowUp'] }),
     cmd('moveLineDown', 'Editor: Move line down', runOn(moveLineDown), { when: any, displayKeys: ['Alt-ArrowDown'] }),

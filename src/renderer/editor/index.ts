@@ -4,7 +4,7 @@
 import './editor.css';
 import { EditorState, Compartment, EditorSelection, Prec, StateEffect, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, rectangularSelection, highlightSpecialChars, placeholder, type Command } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from '@codemirror/commands';
+import { addCursorAbove, addCursorBelow, defaultKeymap, history, historyKeymap, indentMore, indentLess } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, codeFolding, foldKeymap, indentUnit, getIndentUnit } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches, setSearchQuery } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
@@ -222,6 +222,8 @@ export function createEditor(parent: HTMLElement): EditorController {
     parseAhead, // big docs: finish the syntax tree in idle time, so typing after a jump stays light
     Prec.high(keymap.of(commonKeymap)),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap]),
+    // Linux desktops take Ctrl+Alt+arrows (workspace switching) before any app sees them: a second chord there.
+    keymap.of([{ linux: 'Ctrl-Shift-ArrowUp', run: addCursorAbove }, { linux: 'Ctrl-Shift-ArrowDown', run: addCursorBelow }]),
     EditorState.tabSize.of(4),
   ];
 

@@ -678,6 +678,8 @@ The nearest config file above the edited file is used.
 |---|---|
 | `Ctrl+/` | Toggle line comment |
 | `Ctrl+D` | Select the next match too (multi-cursor) |
+| `Ctrl+Alt+↑` / `↓` (Mac: `Cmd+Option`) | Add a cursor above / below. Linux also `Ctrl+Shift+↑` / `↓` (many desktops keep `Ctrl+Alt+arrows` for workspaces) |
+| `Alt+click` | Add a cursor there |
 | `Alt+↑` / `Alt+↓` | Move line |
 | `Shift+Alt+↓` | Duplicate line |
 | `Ctrl+G` | Go to line |
